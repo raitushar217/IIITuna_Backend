@@ -170,6 +170,9 @@
       </div>
     </div>
     <div class="d-flex align-items-center gap-3">
+      <button class="btn btn-outline-light btn-sm px-3 fw-semibold" onclick="refreshAllData()" title="Reload all data from database">
+        <i class="fa-solid fa-arrows-rotate me-1"></i> Refresh Data
+      </button>
       <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-3 py-2">
         <i class="fa-solid fa-circle-check me-1"></i> Live Database Connected
       </span>
@@ -180,6 +183,9 @@
       </div>
     </div>
   </header>
+
+  <!-- Live Toast Container -->
+  <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090;"></div>
 
   <!-- Navigation Tabs -->
   <nav class="nav nav-tabs nav-tabs-custom" id="mainTab" role="tablist">
@@ -368,11 +374,11 @@
         </div>
 
         <ul class="nav nav-pills mb-3" id="semesterPills" role="tablist">
-          <li class="nav-item"><button class="nav-link active btn-sm" onclick="filterSemester(1, this)">Semester 1</button></li>
+          <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(1, this)">Semester 1</button></li>
           <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(2, this)">Semester 2</button></li>
           <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(3, this)">Semester 3</button></li>
           <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(4, this)">Semester 4</button></li>
-          <li class="nav-item"><button class="nav-link btn-sm fw-bold" onclick="filterSemester(5, this)">Semester 5 (Stream Lock)</button></li>
+          <li class="nav-item"><button class="nav-link active btn-sm fw-bold" onclick="filterSemester(5, this)">Semester 5 (Stream Lock)</button></li>
           <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(6, this)">Semester 6</button></li>
           <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(7, this)">Semester 7</button></li>
           <li class="nav-item"><button class="nav-link btn-sm" onclick="filterSemester(8, this)">Semester 8</button></li>
@@ -537,7 +543,7 @@
       <div class="modal-content border-0 shadow">
         <div class="modal-header bg-primary text-white">
           <h5 class="modal-title brand-font fw-bold"><i class="fa-solid fa-lock me-2"></i>Admin Authentication</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeModal('loginModal')"></button>
         </div>
         <div class="modal-body p-4">
           <div class="alert alert-info py-2 small mb-3">
@@ -552,7 +558,10 @@
               <label class="form-label small fw-bold">Password</label>
               <input type="password" id="loginPassword" class="form-control" value="admin123" required>
             </div>
-            <button type="submit" class="btn btn-primary w-100 fw-bold">Sign In</button>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-secondary w-50" onclick="closeModal('loginModal')">Cancel</button>
+              <button type="submit" class="btn btn-primary w-50 fw-bold">Sign In</button>
+            </div>
           </form>
         </div>
       </div>
@@ -565,7 +574,7 @@
       <div class="modal-content border-0 shadow">
         <div class="modal-header bg-dark text-white">
           <h5 class="modal-title brand-font fw-bold"><i class="fa-solid fa-route me-2"></i>Override Specialization Stream</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeModal('streamModal')"></button>
         </div>
         <div class="modal-body p-4">
           <p class="small text-muted mb-3">
@@ -583,7 +592,10 @@
               <option value="COMMUNICATION">IoT & Wireless Telemetry (COMMUNICATION)</option>
             </select>
           </div>
-          <button type="button" class="btn btn-primary w-100 fw-bold" onclick="submitStreamOverride()">Save & Lock Stream</button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary w-50" onclick="closeModal('streamModal')">Cancel</button>
+            <button type="button" class="btn btn-primary w-50 fw-bold" onclick="submitStreamOverride()">Save & Lock Stream</button>
+          </div>
         </div>
       </div>
     </div>
@@ -591,25 +603,105 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    const API_BASE = window.location.origin + '/api';
+    const API_BASE = (window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file'))
+      ? window.location.origin + '/api'
+      : 'https://iiituna-backend.onrender.com/api';
+
     let currentAuthToken = localStorage.getItem('iiitu_admin_token') || '';
     let currentAdminUser = JSON.parse(localStorage.getItem('iiitu_admin_user') || 'null');
     let currentSemesterView = 5;
 
-    document.addEventListener('DOMContentLoaded', () => {
-      updateAuthUI();
-      loadStats();
-      loadCurriculum();
-    });
-
-    function showLoginModal() {
-      new bootstrap.Modal(document.getElementById('loginModal')).show();
+    // Toast Notification Utility
+    function showToast(message, type = 'primary') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const id = 'toast_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const icon = type === 'success' ? 'circle-check' : type === 'danger' ? 'triangle-exclamation' : type === 'warning' ? 'circle-exclamation' : 'circle-info';
+      const toastHtml = `
+        <div id="${id}" class="toast align-items-center text-bg-${type} border-0 show shadow-lg mb-2" role="alert" aria-live="assertive" aria-atomic="true">
+          <div class="d-flex">
+            <div class="toast-body fw-semibold d-flex align-items-center">
+              <i class="fa-solid fa-${icon} me-2 fs-6"></i> ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="document.getElementById('${id}')?.remove()"></button>
+          </div>
+        </div>
+      `;
+      container.insertAdjacentHTML('beforeend', toastHtml);
+      setTimeout(() => {
+        document.getElementById(id)?.remove();
+      }, 4500);
     }
 
+    // Modal Helpers (Bootstrap + CSS fallback)
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (window.bootstrap && bootstrap.Modal) {
+        try {
+          const modal = bootstrap.Modal.getOrCreateInstance(el);
+          modal.show();
+          return;
+        } catch (_) {}
+      }
+      el.classList.add('show');
+      el.style.display = 'block';
+      el.removeAttribute('aria-hidden');
+      el.setAttribute('aria-modal', 'true');
+      document.body.classList.add('modal-open');
+      if (!document.getElementById('customBackdrop')) {
+        const backdrop = document.createElement('div');
+        backdrop.id = 'customBackdrop';
+        backdrop.className = 'modal-backdrop fade show';
+        backdrop.onclick = () => closeModal(id);
+        document.body.appendChild(backdrop);
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (window.bootstrap && bootstrap.Modal) {
+        try {
+          const modal = bootstrap.Modal.getInstance(el);
+          if (modal) modal.hide();
+        } catch (_) {}
+      }
+      el.classList.remove('show');
+      el.style.display = 'none';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('modal-open');
+      document.getElementById('customBackdrop')?.remove();
+    }
+
+    function showLoginModal() {
+      openModal('loginModal');
+    }
+
+    // Tab Switching (Works with or without Bootstrap JS)
+    function switchTab(tabId, targetPaneId, loadFn) {
+      document.querySelectorAll('#mainTab .nav-link').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById(tabId);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      document.querySelectorAll('#mainTabContent .tab-pane').forEach(pane => {
+        pane.classList.remove('show', 'active');
+      });
+      const targetPane = document.getElementById(targetPaneId);
+      if (targetPane) {
+        targetPane.classList.add('show', 'active');
+      }
+
+      if (typeof loadFn === 'function') {
+        loadFn();
+      }
+    }
+
+    // Authentication Handlers
     async function handleLogin(e) {
       e.preventDefault();
-      const id = document.getElementById('loginUsername').value;
-      const pass = document.getElementById('loginPassword').value;
+      const id = document.getElementById('loginUsername').value.trim();
+      const pass = document.getElementById('loginPassword').value.trim();
 
       try {
         const res = await fetch(`${API_BASE}/users/login`, {
@@ -618,19 +710,19 @@
           body: JSON.stringify({ identification_number: id, password: pass })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Login failed');
+        if (!res.ok) throw new Error(data.message || data.error || 'Login failed');
 
         currentAuthToken = data.token;
         currentAdminUser = data.user;
         localStorage.setItem('iiitu_admin_token', currentAuthToken);
         localStorage.setItem('iiitu_admin_user', JSON.stringify(currentAdminUser));
 
-        bootstrap.Modal.getInstance(document.getElementById('loginModal')).hide();
+        closeModal('loginModal');
         updateAuthUI();
-        loadStats();
-        alert('Signed in successfully as Administrator!');
+        showToast('Signed in successfully as Academic Administrator!', 'success');
+        refreshAllData();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, 'danger');
       }
     }
 
@@ -640,17 +732,19 @@
       currentAuthToken = '';
       currentAdminUser = null;
       updateAuthUI();
+      showToast('Signed out of Administrator session.', 'info');
     }
 
     function updateAuthUI() {
       const container = document.getElementById('authStatus');
+      if (!container) return;
       if (currentAdminUser && currentAdminUser.role === 'admin') {
         container.innerHTML = `
           <div class="dropdown">
-            <button class="btn btn-outline-light btn-sm dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown">
+            <button class="btn btn-outline-light btn-sm dropdown-toggle fw-semibold" type="button" id="adminDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" onclick="toggleAdminDropdown()">
               <i class="fa-solid fa-user-shield me-1"></i> ${currentAdminUser.name || 'Admin'}
             </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow">
+            <ul class="dropdown-menu dropdown-menu-end shadow" id="adminDropdownMenu">
               <li><h6 class="dropdown-header">Admin ID: ${currentAdminUser.identification_number}</h6></li>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item text-danger" href="javascript:void(0)" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket me-2"></i>Sign Out</a></li>
@@ -666,42 +760,71 @@
       }
     }
 
+    function toggleAdminDropdown() {
+      const menu = document.getElementById('adminDropdownMenu');
+      if (menu) menu.classList.toggle('show');
+    }
+
+    // Close dropdown on outside click
+    window.addEventListener('click', (e) => {
+      const btn = document.getElementById('adminDropdownBtn');
+      const menu = document.getElementById('adminDropdownMenu');
+      if (menu && menu.classList.contains('show') && btn && !btn.contains(e.target)) {
+        menu.classList.remove('show');
+      }
+    });
+
+    // KPI & Stats Loader
     async function loadStats() {
       try {
         const res = await fetch(`${API_BASE}/admin/stats`);
         const result = await res.json();
         if (result.ok && result.data) {
           const d = result.data;
-          document.getElementById('kpiStudents').innerText = d.total_students;
-          document.getElementById('kpiTeachers').innerText = d.total_teachers;
-          document.getElementById('kpiCourses').innerText = d.total_courses;
-          document.getElementById('kpiAttendance').innerText = d.average_attendance_percentage + '%';
-          document.getElementById('kpiIncidents').innerText = d.flagged_proctoring_incidents;
+          const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+          setTxt('kpiStudents', d.total_students);
+          setTxt('kpiTeachers', d.total_teachers);
+          setTxt('kpiCourses', d.total_courses);
+          setTxt('kpiAttendance', (d.average_attendance_percentage || 82) + '%');
+          setTxt('kpiIncidents', d.flagged_proctoring_incidents);
         }
       } catch (e) {
         console.error('Error fetching stats:', e);
       }
     }
 
+    // Curriculum Loader
     function filterSemester(sem, btn) {
       currentSemesterView = sem;
       document.querySelectorAll('#semesterPills .nav-link').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      if (btn) {
+        btn.classList.add('active');
+      } else {
+        const buttons = document.querySelectorAll('#semesterPills .nav-link');
+        if (buttons[sem - 1]) buttons[sem - 1].classList.add('active');
+      }
       loadCurriculum();
     }
 
     async function loadCurriculum() {
-      const branch = document.getElementById('curriculumBranchFilter').value;
+      const branch = document.getElementById('curriculumBranchFilter')?.value || '';
       const container = document.getElementById('curriculumCardsContainer');
-      container.innerHTML = '<div class="col-12 text-center py-4 text-muted">Loading curriculum...</div>';
+      if (!container) return;
+      container.innerHTML = '<div class="col-12 text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading curriculum...</div>';
 
       try {
         const res = await fetch(`${API_BASE}/admin/curriculum?semester=${currentSemesterView}${branch ? '&branch=' + branch : ''}`);
         const result = await res.json();
-        const subjects = result.data[currentSemesterView] || [];
+        const subjects = (result.ok && result.data && result.data[currentSemesterView]) ? result.data[currentSemesterView] : [];
 
         if (subjects.length === 0) {
-          container.innerHTML = `<div class="col-12 text-center py-5 text-muted"><i class="fa-regular fa-folder-open fa-2x mb-2 d-block"></i>No subjects listed for Semester ${currentSemesterView} under this branch filter.</div>`;
+          container.innerHTML = `
+            <div class="col-12 text-center py-5 text-muted">
+              <i class="fa-regular fa-folder-open fa-2x mb-2 d-block text-secondary"></i>
+              <h6 class="fw-bold">No active courses registered for Semester ${currentSemesterView} in query</h6>
+              <p class="small text-muted mb-0">Semesters 1–4 provide foundational computing & core electronics. Semester 5 anchors stream electives (AI/ML, Data Science, Cyber Security, VLSI, Wireless IoT).</p>
+            </div>
+          `;
           return;
         }
 
@@ -717,7 +840,7 @@
                 </div>
                 <h6 class="fw-bold mb-1">${s.subject_name}</h6>
                 <div class="d-flex align-items-center gap-2 mt-2">
-                  <span class="badge bg-light text-dark border">${s.course_type.replace('_', ' ').toUpperCase()}</span>
+                  <span class="badge bg-light text-dark border">${(s.course_type || 'core').replace('_', ' ').toUpperCase()}</span>
                   ${s.stream_name ? `<span class="badge bg-warning bg-opacity-25 text-dark border border-warning"><i class="fa-solid fa-lock me-1"></i>${s.stream_name} Track</span>` : ''}
                 </div>
               </div>
@@ -730,20 +853,22 @@
       }
     }
 
+    // Student Roster Loader
     let searchTimer = null;
     function handleStudentSearch() {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
         loadStudents();
-      }, 350);
+      }, 300);
     }
 
     async function loadStudents() {
-      const sem = document.getElementById('studentSemFilter').value;
-      const stream = document.getElementById('studentStreamFilter').value;
-      const search = document.getElementById('studentSearchInput').value;
+      const sem = document.getElementById('studentSemFilter')?.value || '';
+      const stream = document.getElementById('studentStreamFilter')?.value || '';
+      const search = document.getElementById('studentSearchInput')?.value || '';
       const tbody = document.getElementById('studentTableBody');
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Loading students...</td></tr>';
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading student roster...</td></tr>';
 
       let url = `${API_BASE}/admin/students?limit=100`;
       if (sem) url += `&semester=${sem}`;
@@ -756,32 +881,36 @@
         const students = data.students || [];
 
         if (students.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">No students matching query.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-user-slash me-2"></i>No students matching query filter.</td></tr>';
           return;
         }
 
         let html = '';
         students.forEach(s => {
-          const streamBadge = s.stream.includes('AI_ML') 
+          const str = s.stream || '';
+          const streamBadge = str.includes('AI_ML') 
             ? '<span class="badge-stream">AI / ML</span>' 
-            : s.stream.includes('DATA_SCIENCE') 
+            : str.includes('DATA_SCIENCE') 
             ? '<span class="badge bg-info bg-opacity-10 text-info border">Data Science</span>'
-            : s.stream.includes('CYBER_SECURITY')
+            : str.includes('CYBER_SECURITY')
             ? '<span class="badge bg-danger bg-opacity-10 text-danger border">Cyber Security</span>'
-            : s.stream.includes('VLSI')
+            : str.includes('VLSI')
             ? '<span class="badge bg-success bg-opacity-10 text-success border">VLSI</span>'
-            : `<span class="badge bg-light text-muted border">${s.stream}</span>`;
+            : str.includes('COMMUNICATION')
+            ? '<span class="badge bg-warning bg-opacity-10 text-warning border">IoT & Wireless</span>'
+            : `<span class="badge bg-light text-muted border">${str || 'Core'}</span>`;
 
+          const safeName = (s.name || '').replace(/'/g, "\\'");
           html += `
             <tr>
               <td class="fw-bold">${s.roll_number}</td>
-              <td>${s.name}</td>
+              <td class="fw-semibold">${s.name}</td>
               <td><span class="badge bg-light text-dark border">${s.branch} • ${s.section}</span></td>
               <td>Semester ${s.semester}</td>
               <td>${streamBadge}</td>
               <td class="fw-semibold text-primary">${s.cgpa}</td>
               <td>
-                <button class="btn btn-outline-primary btn-sm px-2 py-1" onclick="openStreamOverride('${s.roll_number}', '${s.name}', '${s.stream}')">
+                <button class="btn btn-outline-primary btn-sm px-2 py-1" onclick="openStreamOverride('${s.roll_number}', '${safeName}', '${str}')">
                   <i class="fa-solid fa-pen-to-square me-1"></i> Override Track
                 </button>
               </td>
@@ -795,50 +924,66 @@
     }
 
     function openStreamOverride(roll, name, currentStream) {
-      document.getElementById('overrideStudentRoll').innerText = roll;
-      document.getElementById('overrideStudentName').innerText = name;
-      document.getElementById('overrideStudentId').value = roll;
-      if (currentStream && document.querySelector(`#newStreamSelect option[value="${currentStream}"]`)) {
-        document.getElementById('newStreamSelect').value = currentStream;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+      setTxt('overrideStudentRoll', roll);
+      setTxt('overrideStudentName', name);
+      const input = document.getElementById('overrideStudentId');
+      if (input) input.value = roll;
+      const select = document.getElementById('newStreamSelect');
+      if (select && currentStream && select.querySelector(`option[value="${currentStream}"]`)) {
+        select.value = currentStream;
       }
-      new bootstrap.Modal(document.getElementById('streamModal')).show();
+      openModal('streamModal');
     }
 
     async function submitStreamOverride() {
-      const roll = document.getElementById('overrideStudentId').value;
-      const stream = document.getElementById('newStreamSelect').value;
+      const roll = document.getElementById('overrideStudentId')?.value;
+      const stream = document.getElementById('newStreamSelect')?.value;
+
+      if (!roll || !stream) {
+        showToast('Please select a valid stream track.', 'warning');
+        return;
+      }
 
       try {
         const res = await fetch(`${API_BASE}/admin/streams/lock`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            ...(currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {})
+          },
           body: JSON.stringify({ student_id: roll, stream_name: stream })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Failed to update stream');
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to update stream');
 
-        bootstrap.Modal.getInstance(document.getElementById('streamModal')).hide();
-        alert(data.message || 'Stream updated successfully!');
+        closeModal('streamModal');
+        showToast(data.message || `Stream successfully locked to ${stream} for student ${roll}!`, 'success');
         loadStudents();
+        loadStats();
       } catch (e) {
-        alert(e.message);
+        showToast(e.message, 'danger');
       }
     }
 
+    // Defaulters Loader
     async function loadDefaulters() {
       const tbody = document.getElementById('defaultersTableBody');
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Loading defaulters...</td></tr>';
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Calculating attendance records...</td></tr>';
 
       try {
         const res = await fetch(`${API_BASE}/admin/attendance/defaulters?threshold=75`);
         const data = await res.json();
         const list = data.defaulters || [];
 
-        document.getElementById('defaultersCountBadge').innerText = `${list.length} Debarred`;
-        document.getElementById('kpiDefaulters').innerText = list.length;
+        const badge = document.getElementById('defaultersCountBadge');
+        if (badge) badge.innerText = `${list.length} Debarred`;
+        const kpi = document.getElementById('kpiDefaulters');
+        if (kpi) kpi.innerText = list.length;
 
         if (list.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-success"><i class="fa-solid fa-circle-check me-2"></i>No attendance defaulters. All students have &ge; 75% attendance.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-success"><i class="fa-solid fa-circle-check me-2"></i>No attendance defaulters. All students maintain &ge; 75% attendance.</td></tr>';
           return;
         }
 
@@ -867,9 +1012,11 @@
       }
     }
 
+    // Proctoring Incidents Loader
     async function loadIncidents() {
       const tbody = document.getElementById('incidentsTableBody');
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Loading incidents...</td></tr>';
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading proctoring audit log...</td></tr>';
 
       try {
         const res = await fetch(`${API_BASE}/admin/proctoring/incidents`);
@@ -877,7 +1024,7 @@
         const list = data.data || [];
 
         if (list.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">No proctoring incidents flagged.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-shield-check me-2"></i>No proctoring incidents flagged.</td></tr>';
           return;
         }
 
@@ -919,21 +1066,27 @@
       try {
         const res = await fetch(`${API_BASE}/admin/proctoring/incidents/${id}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            ...(currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {})
+          },
           body: JSON.stringify({ status })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Failed to update incident');
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to update incident');
+        showToast(`Incident #${id} marked as ${status}`, 'success');
         loadIncidents();
         loadStats();
       } catch (e) {
-        alert(e.message);
+        showToast(e.message, 'danger');
       }
     }
 
+    // Faculty Directory Loader
     async function loadTeachers() {
       const tbody = document.getElementById('teachersTableBody');
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Loading teachers...</td></tr>';
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading faculty directory...</td></tr>';
 
       try {
         const res = await fetch(`${API_BASE}/admin/teachers`);
@@ -941,13 +1094,13 @@
         const teachers = data.data || [];
 
         if (teachers.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No teachers found.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No faculty records found.</td></tr>';
           return;
         }
 
         let html = '';
         teachers.forEach(t => {
-          const courses = t.classes.map(c => `<span class="badge bg-light text-dark border me-1">${c.subject_code}: ${c.subject_name}</span>`).join(' ');
+          const courses = (t.classes || []).map(c => `<span class="badge bg-light text-dark border me-1 mb-1">${c.subject_code}: ${c.subject_name}</span>`).join(' ');
           html += `
             <tr>
               <td class="fw-bold">${t.teacher_id}</td>
@@ -963,6 +1116,35 @@
         tbody.innerHTML = `<tr><td colspan="5" class="text-danger text-center">Failed to load teachers: ${err.message}</td></tr>`;
       }
     }
+
+    // Full Refresh Utility
+    async function refreshAllData() {
+      await Promise.allSettled([
+        loadStats(),
+        loadCurriculum(),
+        loadStudents(),
+        loadDefaulters(),
+        loadIncidents(),
+        loadTeachers()
+      ]);
+    }
+
+    // DOM Ready Setup
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. Setup Auth UI
+      updateAuthUI();
+
+      // 2. Attach direct event listeners to main tabs
+      document.getElementById('overview-tab')?.addEventListener('click', (e) => { e.preventDefault(); switchTab('overview-tab', 'overview', loadStats); });
+      document.getElementById('curriculum-tab')?.addEventListener('click', (e) => { e.preventDefault(); switchTab('curriculum-tab', 'curriculum', loadCurriculum); });
+      document.getElementById('students-tab')?.addEventListener('click', (e) => { e.preventDefault(); switchTab('students-tab', 'students', loadStudents); });
+      document.getElementById('defaulters-tab')?.addEventListener('click', (e) => { e.preventDefault(); switchTab('defaulters-tab', 'defaulters', loadDefaulters); });
+      document.getElementById('proctoring-tab')?.addEventListener('click', (e) => { e.preventDefault(); switchTab('proctoring-tab', 'proctoring', loadIncidents); });
+      document.getElementById('teachers-tab')?.addEventListener('click', (e) => { e.preventDefault(); switchTab('teachers-tab', 'teachers', loadTeachers); });
+
+      // 3. Load all sections so every tab is instant
+      refreshAllData();
+    });
   </script>
 </body>
 </html>

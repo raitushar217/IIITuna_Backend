@@ -23,7 +23,12 @@ import { adminRoutes } from '@/routes/admin.routes';
 export function createApp() {
   const app = express();
 
-  app.use(helmet({ crossOriginResourcePolicy: false }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: false,
+    })
+  );
   app.use(cors());
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
   app.use(express.json({ limit: '2mb' }));
