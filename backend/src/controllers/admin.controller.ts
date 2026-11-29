@@ -90,6 +90,21 @@ export const removeCourse: RequestHandler = async (req, res) => {
   res.json({ ok: true, ...result });
 };
 
+export const assignCourse: RequestHandler = async (req, res) => {
+  const { subject_code, teacher_id, semester, section_code, academic_year } = req.body;
+  if (!subject_code || !teacher_id) {
+    return res.status(400).json({ ok: false, message: 'subject_code and teacher_id are required' });
+  }
+  const result = await AdminService.assignCourse({
+    subject_code,
+    teacher_id,
+    semester,
+    section_code,
+    academic_year,
+  });
+  res.status(200).json({ ok: true, ...result });
+};
+
 export const addTeacher: RequestHandler = async (req, res) => {
   const { teacher_id, first_name, last_name, department, password, branch_code } = req.body;
   if (!teacher_id || !first_name || !last_name) {

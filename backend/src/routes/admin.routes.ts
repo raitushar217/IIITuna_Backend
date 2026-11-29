@@ -10,6 +10,7 @@ adminRoutes.get('/curriculum', AdminController.getCurriculum);
 
 // Course management
 adminRoutes.post('/courses', AdminController.addCourse);
+adminRoutes.post('/courses/assign', AdminController.assignCourse);
 adminRoutes.delete('/courses/:code', AdminController.removeCourse);
 
 // Faculty management

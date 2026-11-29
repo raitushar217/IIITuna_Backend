@@ -692,9 +692,69 @@
                 </select>
               </div>
             </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Assign Faculty (Optional)</label>
+              <select id="newCourseTeacher" class="form-select teacher-dropdown-select">
+                <option value="">-- Leave Unassigned (Assign Later) --</option>
+              </select>
+              <div class="form-text small">Optionally choose an existing teacher to assign this course immediately.</div>
+            </div>
             <div class="d-flex gap-2 mt-4">
               <button type="button" class="btn btn-secondary w-50" onclick="closeModal('addCourseModal')">Cancel</button>
               <button type="submit" class="btn btn-primary w-50 fw-bold">Create Course</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assign Course to Faculty Modal -->
+  <div class="modal fade" id="assignCourseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title brand-font fw-bold"><i class="fa-solid fa-user-check me-2"></i>Assign Course to Faculty</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeModal('assignCourseModal')"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form id="assignCourseForm" onsubmit="submitAssignCourse(event)">
+            <input type="hidden" id="assignCourseCode">
+            <input type="hidden" id="assignCourseSemester">
+
+            <div class="p-3 bg-light rounded-3 border mb-3">
+              <span class="badge bg-primary mb-1" id="assignCourseCodeBadge"></span>
+              <h6 class="fw-bold mb-1 text-dark" id="assignCourseNameDisplay"></h6>
+              <small class="text-muted" id="assignCourseSemDisplay"></small>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Select Existing Faculty Member</label>
+              <select id="assignCourseTeacherSelect" class="form-select teacher-dropdown-select" required>
+                <option value="">-- Choose Existing Faculty Member --</option>
+              </select>
+              <div class="form-text small">Select any existing teacher from the institutional directory to lead this course.</div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Target Section</label>
+                <select id="assignCourseSection" class="form-select">
+                  <option value="CS-A" selected>Section A (CS-A)</option>
+                  <option value="CS-B">Section B (CS-B)</option>
+                  <option value="IT-A">IT Section (IT-A)</option>
+                  <option value="EC-A">ECE Section (EC-A)</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Academic Session</label>
+                <input type="text" id="assignCourseYear" class="form-control" value="2026-2027" required>
+              </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+              <button type="button" class="btn btn-secondary w-50" onclick="closeModal('assignCourseModal')">Cancel</button>
+              <button type="submit" class="btn btn-primary w-50 fw-bold">Confirm &amp; Assign</button>
             </div>
           </form>
         </div>
@@ -990,6 +1050,43 @@
       loadCurriculum();
     }
 
+    let cachedTeachers = [];
+
+    async function fetchTeachersCache() {
+      if (!currentAuthToken) return [];
+      try {
+        const res = await fetch(`${API_BASE}/admin/teachers`, {
+          headers: currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {}
+        });
+        const data = await res.json();
+        cachedTeachers = data.data || [];
+        return cachedTeachers;
+      } catch {
+        return [];
+      }
+    }
+
+    async function populateTeacherDropdowns(selectedId = '') {
+      let teachers = cachedTeachers;
+      if (teachers.length === 0) {
+        teachers = await fetchTeachersCache();
+      }
+      const selects = document.querySelectorAll('.teacher-dropdown-select');
+      selects.forEach(select => {
+        const isOptional = select.id === 'newCourseTeacher';
+        select.innerHTML = isOptional
+          ? '<option value="">-- Leave Unassigned (Assign Later) --</option>'
+          : '<option value="">-- Choose Existing Faculty Member --</option>';
+        teachers.forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t.teacher_id;
+          opt.textContent = `${t.name} (${t.teacher_id} - ${t.department})`;
+          if (t.teacher_id === selectedId) opt.selected = true;
+          select.appendChild(opt);
+        });
+      });
+    }
+
     async function loadCurriculum() {
       if (!currentAuthToken) return;
       const branch = document.getElementById('curriculumBranchFilter')?.value || '';
@@ -1019,6 +1116,10 @@
         subjects.forEach(s => {
           const isElective = s.course_type === 'stream_elective';
           const safeName = (s.subject_name || '').replace(/'/g, "\\'");
+          const teacherBadge = s.is_assigned
+            ? `<span class="badge bg-success bg-opacity-10 text-success border"><i class="fa-solid fa-chalkboard-user me-1"></i>${s.teacher_name}</span>`
+            : `<span class="badge bg-danger bg-opacity-10 text-danger border"><i class="fa-solid fa-user-slash me-1"></i>Unassigned</span>`;
+
           html += `
             <div class="col-md-6 col-lg-4">
               <div class="curriculum-card ${isElective ? 'stream-elective' : ''}">
@@ -1027,15 +1128,27 @@
                     <span class="badge ${isElective ? 'badge-stream' : 'badge-core'} me-1">${s.subject_code}</span>
                     <span class="badge bg-secondary bg-opacity-10 text-secondary">${s.credits || 3} Credits</span>
                   </div>
-                  <button class="btn btn-outline-danger btn-sm py-0 px-2 border-0" title="Remove Course" onclick="confirmRemoveCourse('${s.subject_code}', '${safeName}')">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
+                  <div class="d-flex align-items-center gap-1">
+                    <button class="btn btn-outline-primary btn-sm py-0 px-2 border-0" title="${s.is_assigned ? 'Reassign Faculty' : 'Assign Faculty'}" onclick="openAssignCourseModal('${s.subject_code}', '${safeName}', ${currentSemesterView}, '${s.teacher_id || ''}')">
+                      <i class="fa-solid ${s.is_assigned ? 'fa-user-pen' : 'fa-user-plus'}"></i>
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm py-0 px-2 border-0" title="Remove Course" onclick="confirmRemoveCourse('${s.subject_code}', '${safeName}')">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
                 </div>
                 <h6 class="fw-bold mb-1">${s.subject_name}</h6>
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                   <span class="badge bg-light text-dark border">${(s.course_type || 'core').replace('_', ' ').toUpperCase()}</span>
                   <span class="badge bg-primary bg-opacity-10 text-primary border"><i class="fa-solid fa-users me-1"></i>${s.enrolled_count || 0} Enrolled</span>
+                  ${teacherBadge}
                   ${s.stream_name ? `<span class="badge bg-warning bg-opacity-25 text-dark border border-warning"><i class="fa-solid fa-lock me-1"></i>${s.stream_name} Track</span>` : ''}
+                </div>
+                <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+                  <small class="text-muted"><i class="fa-solid fa-graduation-cap me-1"></i>Semester ${currentSemesterView}</small>
+                  <button class="btn btn-sm btn-link p-0 text-decoration-none fw-bold" onclick="openAssignCourseModal('${s.subject_code}', '${safeName}', ${currentSemesterView}, '${s.teacher_id || ''}')">
+                    <i class="fa-solid fa-user-tag me-1"></i>${s.is_assigned ? 'Change Teacher' : 'Assign Teacher'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -1047,9 +1160,10 @@
       }
     }
 
-    function openAddCourseModal() {
+    async function openAddCourseModal() {
       const semSelect = document.getElementById('newCourseSemester');
       if (semSelect) semSelect.value = currentSemesterView;
+      await populateTeacherDropdowns();
       openModal('addCourseModal');
     }
 
@@ -1062,6 +1176,7 @@
       const branch = document.getElementById('newCourseBranch')?.value;
       const type = document.getElementById('newCourseType')?.value;
       const stream = document.getElementById('newCourseStream')?.value || null;
+      const teacherId = document.getElementById('newCourseTeacher')?.value || null;
 
       if (!code || !name) {
         showToast('Please fill in Course Code and Name.', 'warning');
@@ -1082,7 +1197,8 @@
             semester,
             branch_code: branch,
             course_type: type,
-            stream_name: type === 'stream_elective' ? stream : null
+            stream_name: type === 'stream_elective' ? stream : null,
+            teacher_id: teacherId
           })
         });
         const data = await res.json();
@@ -1097,6 +1213,57 @@
           else p.classList.remove('active');
         });
         loadCurriculum();
+        loadTeachers();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    }
+
+    async function openAssignCourseModal(code, name, sem, currentTeacherId) {
+      document.getElementById('assignCourseCode').value = code;
+      document.getElementById('assignCourseSemester').value = sem || currentSemesterView;
+      document.getElementById('assignCourseCodeBadge').innerText = code;
+      document.getElementById('assignCourseNameDisplay').innerText = name;
+      document.getElementById('assignCourseSemDisplay').innerText = `Semester ${sem || currentSemesterView}`;
+      await populateTeacherDropdowns(currentTeacherId);
+      openModal('assignCourseModal');
+    }
+
+    async function submitAssignCourse(e) {
+      e.preventDefault();
+      const code = document.getElementById('assignCourseCode')?.value;
+      const sem = parseInt(document.getElementById('assignCourseSemester')?.value || currentSemesterView);
+      const teacherId = document.getElementById('assignCourseTeacherSelect')?.value;
+      const section = document.getElementById('assignCourseSection')?.value || 'CS-A';
+      const year = document.getElementById('assignCourseYear')?.value || '2026-2027';
+
+      if (!code || !teacherId) {
+        showToast('Please select a faculty member to assign.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/admin/courses/assign`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {})
+          },
+          body: JSON.stringify({
+            subject_code: code,
+            teacher_id: teacherId,
+            semester: sem,
+            section_code: section,
+            academic_year: year
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to assign course');
+        closeModal('assignCourseModal');
+        showToast(data.message || `Successfully assigned ${code} to teacher!`, 'success');
+        loadCurriculum();
+        loadTeachers();
         loadStats();
       } catch (err) {
         showToast(err.message, 'danger');

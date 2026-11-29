@@ -11,6 +11,7 @@ import {
   User,
   ProctoringIncident,
   SpecializationBranch,
+  Section,
 } from '@/entities/User';
 import { Assignment, AssignmentSubmission } from '@/entities/Assignment';
 import { Quiz } from '@/entities/Quiz';
@@ -108,6 +109,25 @@ export async function getCurriculum(branchCode?: string, semester?: number) {
     console.error('Error fetching course enrollments:', err);
   }
 
+  const taRepo = AppDataSource.getRepository(TeachingAssignment);
+  const taMap = new Map<string, { teacher_id: string; teacher_name: string; assignment_id: number }>();
+  try {
+    const tas = await taRepo.find({
+      relations: { teacher: true, subject: true },
+    });
+    for (const t of tas) {
+      if (t.subject?.subject_code && t.teacher) {
+        taMap.set(t.subject.subject_code, {
+          teacher_id: t.teacher.user_id,
+          teacher_name: `${t.teacher.first_name} ${t.teacher.last_name}`,
+          assignment_id: t.id,
+        });
+      }
+    }
+  } catch (err) {
+    console.error('Error fetching teaching assignments:', err);
+  }
+
   const grouped: Record<number, any[]> = {};
   for (let sem = 1; sem <= 8; sem++) {
     grouped[sem] = [];
@@ -116,6 +136,7 @@ export async function getCurriculum(branchCode?: string, semester?: number) {
   for (const sub of filtered) {
     const sem = sub.semester || 1;
     if (!grouped[sem]) grouped[sem] = [];
+    const taInfo = taMap.get(sub.subject_code);
     grouped[sem].push({
       subject_code: sub.subject_code,
       subject_name: sub.subject_name,
@@ -125,6 +146,10 @@ export async function getCurriculum(branchCode?: string, semester?: number) {
       stream_name: sub.stream_name,
       prerequisite: sub.prerequisite_course_code,
       enrolled_count: regMap.get(sub.subject_code) || 0,
+      teacher_id: taInfo?.teacher_id ?? null,
+      teacher_name: taInfo?.teacher_name ?? null,
+      assignment_id: taInfo?.assignment_id ?? null,
+      is_assigned: !!taInfo,
     });
   }
 
@@ -347,6 +372,7 @@ export async function addCourse(data: {
   course_type?: 'core' | 'stream_elective' | 'open_elective' | 'lab';
   stream_name?: string | null;
   branch_code?: string | null;
+  teacher_id?: string | null;
 }) {
   const subRepo = AppDataSource.getRepository(Subject);
   const branchRepo = AppDataSource.getRepository(SpecializationBranch);
@@ -373,7 +399,81 @@ export async function addCourse(data: {
   });
 
   await subRepo.save(subject);
+
+  if (data.teacher_id && data.teacher_id.trim()) {
+    try {
+      await assignCourse({
+        subject_code: cleanCode,
+        teacher_id: data.teacher_id.trim(),
+        semester: subject.semester,
+      });
+    } catch (err) {
+      console.error('Error auto-assigning course to teacher:', err);
+    }
+  }
+
   return subject;
+}
+
+export async function assignCourse(data: {
+  subject_code: string;
+  teacher_id: string;
+  semester?: number;
+  section_code?: string;
+  academic_year?: string;
+}) {
+  const subRepo = AppDataSource.getRepository(Subject);
+  const teacherRepo = AppDataSource.getRepository(Teacher);
+  const taRepo = AppDataSource.getRepository(TeachingAssignment);
+  const sectionRepo = AppDataSource.getRepository(Section);
+
+  const cleanCode = data.subject_code.trim().toUpperCase();
+  const cleanTeacherId = data.teacher_id.trim();
+
+  const subject = await subRepo.findOne({ where: { subject_code: cleanCode } });
+  if (!subject) throw new HttpError(404, `Course with code ${cleanCode} not found.`);
+
+  const teacher = await teacherRepo.findOne({ where: { user_id: cleanTeacherId } });
+  if (!teacher) throw new HttpError(404, `Teacher with ID ${cleanTeacherId} not found.`);
+
+  const sectionCode = data.section_code || 'CS-A';
+  let section = await sectionRepo.findOne({ where: { section_code: sectionCode } });
+  if (!section) {
+    section = await sectionRepo.findOne({ where: { section_code: 'CS-A' } });
+  }
+
+  // Check if an existing assignment for this course exists
+  let assignment = await taRepo.findOne({
+    where: { subject: { subject_code: cleanCode } },
+    relations: { subject: true, teacher: true, section: true },
+  });
+
+  if (assignment) {
+    assignment.teacher = teacher;
+    assignment.semester = data.semester || subject.semester || assignment.semester;
+    assignment.academic_year = data.academic_year || assignment.academic_year || '2026-2027';
+    if (section) assignment.section = section;
+    await taRepo.save(assignment);
+  } else {
+    assignment = taRepo.create({
+      subject,
+      teacher,
+      semester: data.semester || subject.semester || 5,
+      academic_year: data.academic_year || '2026-2027',
+      section: section || undefined,
+    });
+    await taRepo.save(assignment);
+  }
+
+  return {
+    assignment_id: assignment.id,
+    subject_code: cleanCode,
+    subject_name: subject.subject_name,
+    teacher_id: cleanTeacherId,
+    teacher_name: `${teacher.first_name} ${teacher.last_name}`,
+    semester: assignment.semester,
+    message: `Successfully assigned ${cleanCode} (${subject.subject_name}) to Prof. ${teacher.first_name} ${teacher.last_name}.`,
+  };
 }
 
 export async function removeCourse(subject_code: string) {
