@@ -9,6 +9,7 @@ quizRoutes.get('/quizzes/', requireAuth, QuizController.listQuizzes);
 quizRoutes.post('/quizzes/', requireAuth, requireTeacher, QuizController.createQuiz);
 quizRoutes.post('/quizzes/:id/start_attempt/', requireAuth, requireStudent, QuizController.startAttempt);
 quizRoutes.post('/quizzes/:id/submit_attempt/', requireAuth, requireStudent, QuizController.submitAttempt);
+quizRoutes.post('/quizzes/:id/incidents/', requireAuth, requireStudent, QuizController.reportIncident);
 
 quizRoutes.post('/answers/', requireAuth, requireStudent, QuizController.submitAnswer);
 quizRoutes.get('/questions/', requireAuth, requireTeacher, QuizController.listQuestions);

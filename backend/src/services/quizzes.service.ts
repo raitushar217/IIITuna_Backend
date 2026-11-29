@@ -1,6 +1,8 @@
 import crypto from 'crypto';
+import { In } from 'typeorm';
 import { AppDataSource } from '@/config/db';
-import { Section, Student, Subject, Teacher, User } from '@/entities/User';
+import { ProctoringIncident, Section, Student, Subject, Teacher, User } from '@/entities/User';
+import { recordQuizScore } from '@/services/grades.service';
 import {
   Question,
   QuestionOption,
@@ -286,8 +288,12 @@ export async function startAttempt(user: User, quizId: number) {
   return attemptToDjangoShape(full);
 }
 
-export async function submitAttempt(user: User, quizId: number) {
+export async function submitAttempt(user: User, quizId: number, body: any = {}) {
   if (user.role !== 'student') throw new HttpError(403, 'Only students can submit quiz attempts');
+
+  if (Array.isArray(body?.answers)) {
+    return submitAttemptWithAnswers(user, quizId, body.answers);
+  }
 
   const attemptRepo = AppDataSource.getRepository(QuizAttempt);
   const studentRepo = AppDataSource.getRepository(Student);
@@ -319,6 +325,184 @@ export async function submitAttempt(user: User, quizId: number) {
 
   const full = await attemptRepo.findOneOrFail({ where: { quiz_attempt_code: attempt.quiz_attempt_code }, relations: { related_quiz: true } });
   return attemptToDjangoShape(full);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function submitAttemptWithAnswers(user: User, quizId: number, rawAnswers: unknown[]) {
+  const studentRepo = AppDataSource.getRepository(Student);
+  const quizRepo = AppDataSource.getRepository(Quiz);
+  const qRepo = AppDataSource.getRepository(Question);
+  const optRepo = AppDataSource.getRepository(QuestionOption);
+  const attemptRepo = AppDataSource.getRepository(QuizAttempt);
+
+  const student = await studentRepo.findOne({
+    where: { user: { identification_number: user.identification_number } },
+    relations: { user: true },
+  });
+  if (!student) throw new HttpError(404, 'Student profile not found');
+
+  const quiz = await quizRepo.findOne({
+    where: { id: quizId },
+    relations: { quiz_subject: true, teacher: true },
+  });
+  if (!quiz) throw new HttpError(404, 'Not found');
+
+  const existingAttempt = await attemptRepo.findOne({
+    where: { related_student: { user_id: student.user_id }, related_quiz: { id: quizId } },
+    relations: { related_quiz: true },
+  });
+  if (existingAttempt?.is_completed) throw new HttpError(409, 'You have already submitted this quiz');
+  if (!isActive(quiz)) throw new HttpError(400, 'Quiz is not currently available');
+
+  const questions = await qRepo.find({ where: { quiz: { id: quizId } } });
+  const questionCodes = new Set(questions.map((q) => q.question_code));
+
+  const chosen = new Map<string, string>();
+  for (const raw of rawAnswers) {
+    const answer = raw as { question_code?: unknown; option_code?: unknown };
+    const questionCode = String(answer?.question_code ?? '');
+    const optionCode = String(answer?.option_code ?? '');
+    if (questionCodes.has(questionCode) && UUID_PATTERN.test(optionCode) && !chosen.has(questionCode)) {
+      chosen.set(questionCode, optionCode);
+    }
+  }
+
+  const options = chosen.size
+    ? await optRepo.find({
+        where: { option_code: In([...chosen.values()]) },
+        relations: { related_question: true },
+      })
+    : [];
+  const optionByCode = new Map(options.map((o) => [o.option_code, o]));
+
+  const answers: { question: Question; option: QuestionOption; marks: number }[] = [];
+  let obtained = 0;
+  let correctCount = 0;
+  for (const question of questions) {
+    const optionCode = chosen.get(question.question_code);
+    const option = optionCode ? optionByCode.get(optionCode) : undefined;
+    if (!option || option.related_question.question_code !== question.question_code) continue;
+    const marks = question.correct_option_code === option.option_code ? question.marks : 0;
+    if (marks > 0) correctCount += 1;
+    obtained += marks;
+    answers.push({ question, option, marks });
+  }
+  const max = questions.reduce((sum, q) => sum + q.marks, 0);
+
+  const attempt =
+    existingAttempt ??
+    attemptRepo.create({
+      quiz_attempt_code: crypto.randomUUID(),
+      related_student: student,
+      related_quiz: quiz,
+      ended_at: null,
+      marks_obtained: 0,
+      is_completed: false,
+    });
+
+  await AppDataSource.transaction(async (manager) => {
+    await manager.save(attempt);
+
+    const previous = await manager.find(StudentSelectedQuestionOption, {
+      where: { quiz_attempt: { quiz_attempt_code: attempt.quiz_attempt_code } },
+    });
+    if (previous.length) await manager.remove(previous);
+
+    for (const a of answers) {
+      await manager.save(
+        manager.create(StudentSelectedQuestionOption, {
+          quiz_attempt: attempt,
+          question: a.question,
+          selected_option: a.option,
+          marks_awarded: a.marks,
+        }),
+      );
+    }
+
+    attempt.marks_obtained = obtained;
+    attempt.ended_at = new Date();
+    attempt.is_completed = true;
+    await manager.save(attempt);
+
+    if (quiz.quiz_subject) {
+      await recordQuizScore(
+        {
+          studentId: student.user_id,
+          studentName: `${student.first_name} ${student.last_name}`.trim(),
+          subjectCode: quiz.quiz_subject.subject_code,
+          subjectName: quiz.quiz_subject.subject_name,
+          teacherName: quiz.teacher ? `${quiz.teacher.first_name} ${quiz.teacher.last_name}`.trim() : '',
+          quizId: quiz.id,
+          quizName: quiz.quiz_name,
+          obtained,
+          max,
+        },
+        manager,
+      );
+    }
+  });
+
+  return {
+    quiz_attempt_code: attempt.quiz_attempt_code,
+    quiz: quiz.id,
+    quiz_name: quiz.quiz_name,
+    is_completed: true,
+    marks_obtained: obtained,
+    max_marks: max,
+    correct_count: correctCount,
+    total_questions: questions.length,
+  };
+}
+
+const INCIDENT_DETAILS: Record<string, string> = {
+  app_switch: 'Student left the app during the quiz.',
+  focus_lost: 'Quiz window lost focus (notification shade, dialog or split screen).',
+};
+
+export async function reportIncident(user: User, quizId: number, body: any) {
+  if (user.role !== 'student') throw new HttpError(403, 'Only students can report proctoring incidents');
+
+  const incidentType = String(body?.incident_type ?? '');
+  const baseDetails = INCIDENT_DETAILS[incidentType];
+  if (!baseDetails) {
+    throw new HttpError(400, 'Validation error', {
+      incident_type: [`Must be one of: ${Object.keys(INCIDENT_DETAILS).join(', ')}`],
+    });
+  }
+
+  const student = await AppDataSource.getRepository(Student).findOne({
+    where: { user: { identification_number: user.identification_number } },
+    relations: { user: true },
+  });
+  if (!student) throw new HttpError(404, 'Student profile not found');
+
+  const quiz = await AppDataSource.getRepository(Quiz).findOne({ where: { id: quizId } });
+  if (!quiz) throw new HttpError(404, 'Not found');
+
+  const incidentRepo = AppDataSource.getRepository(ProctoringIncident);
+  const existing = await incidentRepo.findOne({
+    where: { student_id: student.user_id, quiz_id: String(quiz.id), incident_type: incidentType },
+  });
+  if (existing) return { id: existing.id };
+
+  const questionNumber = Number(body?.question_number);
+  const details =
+    Number.isInteger(questionNumber) && questionNumber > 0 && questionNumber <= 1000
+      ? `${baseDetails} Question ${questionNumber}.`
+      : baseDetails;
+
+  const incident = incidentRepo.create({
+    student_id: student.user_id,
+    student_name: `${student.first_name} ${student.last_name}`.trim().slice(0, 100),
+    quiz_id: String(quiz.id),
+    quiz_name: quiz.quiz_name.slice(0, 150),
+    incident_type: incidentType,
+    details,
+    status: 'flagged',
+  });
+  await incidentRepo.save(incident);
+  return { id: incident.id };
 }
 
 export async function listSubmittedAttempts(user: User) {
@@ -367,30 +551,50 @@ export async function submitAnswer(user: User, body: any) {
   const optionRepo = AppDataSource.getRepository(QuestionOption);
   const answersRepo = AppDataSource.getRepository(StudentSelectedQuestionOption);
 
-  const attempt = await attemptRepo.findOne({ where: { quiz_attempt_code: attemptCode } });
+  if (![attemptCode, questionCode, selectedOptionCode].every((code) => UUID_PATTERN.test(code))) {
+    throw new HttpError(400, 'Validation error', { detail: ['quiz_attempt_code, question_code and selected_option_code must be UUIDs'] });
+  }
+
+  const attempt = await attemptRepo.findOne({
+    where: { quiz_attempt_code: attemptCode },
+    relations: { related_student: { user: true }, related_quiz: true },
+  });
   if (!attempt) throw new HttpError(400, 'Validation error', { quiz_attempt_code: ['QuizAttempt not found'] });
+  if (attempt.related_student.user.identification_number !== user.identification_number) {
+    throw new HttpError(403, 'You do not have permission to perform this action.');
+  }
+  if (attempt.is_completed) throw new HttpError(409, 'This quiz attempt has already been submitted');
 
-  const question = await questionRepo.findOne({ where: { question_code: questionCode } });
-  if (!question) throw new HttpError(400, 'Validation error', { question_code: ['Question not found'] });
+  const question = await questionRepo.findOne({ where: { question_code: questionCode }, relations: { quiz: true } });
+  if (!question || question.quiz.id !== attempt.related_quiz.id) {
+    throw new HttpError(400, 'Validation error', { question_code: ['Question not found in this quiz'] });
+  }
 
-  const option = await optionRepo.findOne({ where: { option_code: selectedOptionCode } });
-  if (!option) throw new HttpError(400, 'Validation error', { selected_option_code: ['Option not found'] });
+  const option = await optionRepo.findOne({ where: { option_code: selectedOptionCode }, relations: { related_question: true } });
+  if (!option || option.related_question.question_code !== question.question_code) {
+    throw new HttpError(400, 'Validation error', { selected_option_code: ['Option not found for this question'] });
+  }
 
   const marks = question.correct_option_code && question.correct_option_code === selectedOptionCode ? question.marks : 0;
 
-  const answer = answersRepo.create({
-    quiz_attempt: attempt,
-    question,
-    selected_option: option,
-    marks_awarded: marks,
+  const existing = await answersRepo.findOne({
+    where: { quiz_attempt: { quiz_attempt_code: attemptCode }, question: { question_code: questionCode } },
   });
+  const answer =
+    existing ??
+    answersRepo.create({
+      quiz_attempt: attempt,
+      question,
+    });
+  answer.selected_option = option;
+  answer.marks_awarded = marks;
   await answersRepo.save(answer);
 
   // Serializer returns only id (all inputs are write_only)
   return { id: answer.id };
 }
 
-export async function getSubjectQuizzes(subjectCode: string) {
+export async function getSubjectQuizzes(subjectCode: string, user: User) {
   const repo = AppDataSource.getRepository(Quiz);
   const qRepo = AppDataSource.getRepository(Question);
   const optRepo = AppDataSource.getRepository(QuestionOption);
@@ -491,6 +695,20 @@ export async function getSubjectQuizzes(subjectCode: string) {
     }
   }
 
+  const isTeacher = user.role === 'teacher';
+
+  const completedQuizIds = new Set<number>();
+  if (user.role === 'student') {
+    const attempts = await AppDataSource.getRepository(QuizAttempt).find({
+      where: {
+        related_student: { user: { identification_number: user.identification_number } },
+        is_completed: true,
+      },
+      relations: { related_quiz: true },
+    });
+    attempts.forEach((a) => completedQuizIds.add(a.related_quiz.id));
+  }
+
   // Load questions for each quiz
   const result = [];
   for (const q of quizzes) {
@@ -513,7 +731,11 @@ export async function getSubjectQuizzes(subjectCode: string) {
         qOption2: opts[1]?.text ?? '',
         qOption3: opts[2]?.text ?? '',
         qOption4: opts[3]?.text ?? '',
-        CorrectAnswer: `Option ${opts.findIndex((o) => o.is_correct) + 1}`,
+        qOption1Code: opts[0]?.option_code ?? '',
+        qOption2Code: opts[1]?.option_code ?? '',
+        qOption3Code: opts[2]?.option_code ?? '',
+        qOption4Code: opts[3]?.option_code ?? '',
+        ...(isTeacher ? { CorrectAnswer: `Option ${opts.findIndex((o) => o.is_correct) + 1}` } : {}),
       });
     }
 
@@ -524,6 +746,7 @@ export async function getSubjectQuizzes(subjectCode: string) {
       subject_id: q.quiz_subject?.subject_code ?? subjectCode,
       time_limit_minutes: String(q.time_limit_minutes),
       due_date: q.due_date,
+      already_submitted: completedQuizIds.has(q.id),
       questions: fullQuestions,
     });
   }

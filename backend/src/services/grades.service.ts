@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import { AppDataSource } from '@/config/db';
 import { AssessmentItem, GradeCard } from '@/entities/GradeCard';
 import { Student, StudentClassRegistration, Subject, Teacher, TeachingAssignment, User } from '@/entities/User';
@@ -423,6 +424,63 @@ export async function updateStudentGrade(
   card.grade = grade;
   card.teacher_name = `${teacher.first_name} ${teacher.last_name}`.trim();
   card.is_published = true; // Mark as published when teacher updates it!
+
+  await gradeRepo.save(card);
+  return card;
+}
+
+export async function recordQuizScore(input: {
+  studentId: string;
+  studentName: string;
+  subjectCode: string;
+  subjectName: string;
+  teacherName: string;
+  quizId: number;
+  quizName: string;
+  obtained: number;
+  max: number;
+}, manager: EntityManager = AppDataSource.manager) {
+  const gradeRepo = manager.getRepository(GradeCard);
+
+  let card = await gradeRepo.findOne({
+    where: { student_id: input.studentId, subject_code: input.subjectCode },
+  });
+
+  if (!card) {
+    card = gradeRepo.create({
+      student_id: input.studentId,
+      student_name: input.studentName,
+      subject_code: input.subjectCode,
+      subject_name: input.subjectName,
+      teacher_name: input.teacherName,
+      assessments: [],
+      total_obtained: 0,
+      total_max: 0,
+      percentage: 0,
+      grade: 'Updating',
+      teacher_remarks: '',
+      is_published: false,
+    });
+  }
+
+  const rowId = `online-quiz-${input.quizId}`;
+  const row: AssessmentItem = {
+    id: rowId,
+    name: `Quiz: ${input.quizName}`,
+    max_marks: input.max,
+    obtained_marks: input.obtained,
+    weightage: '',
+  };
+  card.assessments = [...(card.assessments ?? []).filter((a) => a.id !== rowId), row];
+
+  const totalObtained = card.assessments.reduce((sum, a) => sum + a.obtained_marks, 0);
+  const totalMax = card.assessments.reduce((sum, a) => sum + a.max_marks, 0);
+  const percentage = totalMax > 0 ? Math.round((totalObtained / totalMax) * 1000) / 10 : 0;
+
+  card.total_obtained = totalObtained;
+  card.total_max = totalMax;
+  card.percentage = percentage;
+  if (card.is_published) card.grade = calculateGrade(percentage);
 
   await gradeRepo.save(card);
   return card;

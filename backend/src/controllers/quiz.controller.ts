@@ -17,8 +17,13 @@ export const startAttempt: RequestHandler = async (req, res) => {
 };
 
 export const submitAttempt: RequestHandler = async (req, res) => {
-  const payload = await QuizzesService.submitAttempt(req.auth!.user, Number(req.params.id));
+  const payload = await QuizzesService.submitAttempt(req.auth!.user, Number(req.params.id), req.body);
   res.json(payload);
+};
+
+export const reportIncident: RequestHandler = async (req, res) => {
+  const payload = await QuizzesService.reportIncident(req.auth!.user, Number(req.params.id), req.body);
+  res.status(201).json(payload);
 };
 
 export const listQuestions: RequestHandler = async (req, res) => {
@@ -57,7 +62,7 @@ export const submitAnswer: RequestHandler = async (req, res) => {
 };
 
 export const getSubjectQuizzes: RequestHandler = async (req, res) => {
-  const quizzes = await QuizzesService.getSubjectQuizzes(req.params.subjectCode);
+  const quizzes = await QuizzesService.getSubjectQuizzes(req.params.subjectCode, req.auth!.user);
   res.json(quizzes);
 };
 

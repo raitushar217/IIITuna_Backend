@@ -860,6 +860,15 @@
     let currentAdminUser = JSON.parse(localStorage.getItem('iiitu_admin_user') || 'null');
     let currentSemesterView = 5;
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // Toast Notification Utility
     function showToast(message, type = 'primary') {
       const container = document.getElementById('toastContainer');
@@ -1577,17 +1586,17 @@
 
           html += `
             <tr>
-              <td>#${inc.id}</td>
-              <td><strong>${inc.student_name}</strong> (${inc.student_id})</td>
-              <td>${inc.quiz_name}</td>
-              <td><span class="badge bg-warning text-dark border">${inc.incident_type}</span></td>
-              <td class="small text-muted" style="max-width: 280px;">${inc.details}</td>
+              <td>#${Number(inc.id)}</td>
+              <td><strong>${escapeHtml(inc.student_name)}</strong> (${escapeHtml(inc.student_id)})</td>
+              <td>${escapeHtml(inc.quiz_name)}</td>
+              <td><span class="badge bg-warning text-dark border">${escapeHtml(inc.incident_type)}</span></td>
+              <td class="small text-muted" style="max-width: 280px;">${escapeHtml(inc.details)}</td>
               <td>${statusBadge}</td>
               <td>
                 <div class="btn-group btn-group-sm">
-                  <button class="btn btn-outline-success" onclick="updateIncident(${inc.id}, 'reviewed')">Review</button>
-                  <button class="btn btn-outline-danger" onclick="updateIncident(${inc.id}, 'penalized')">Penalize</button>
-                  <button class="btn btn-outline-secondary" onclick="updateIncident(${inc.id}, 'dismissed')">Dismiss</button>
+                  <button class="btn btn-outline-success" onclick="updateIncident(${Number(inc.id)}, 'reviewed')">Review</button>
+                  <button class="btn btn-outline-danger" onclick="updateIncident(${Number(inc.id)}, 'penalized')">Penalize</button>
+                  <button class="btn btn-outline-secondary" onclick="updateIncident(${Number(inc.id)}, 'dismissed')">Dismiss</button>
                 </div>
               </td>
             </tr>
