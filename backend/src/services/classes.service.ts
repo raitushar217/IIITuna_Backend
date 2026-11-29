@@ -12,9 +12,17 @@ export async function listAvailableClasses(user: User) {
     relations: { user: true, section: true },
   });
 
-  const teachingAssignments = await taRepo.find({
+  let teachingAssignments = await taRepo.find({
     relations: { teacher: { user: true }, subject: true, section: true },
   });
+
+  // Filter ONLY subjects from the semester the student is currently enrolled in
+  if (student && student.current_semester) {
+    teachingAssignments = teachingAssignments.filter((ta) => {
+      const sem = ta.semester || ta.subject?.semester;
+      return sem === student.current_semester;
+    });
+  }
 
   let myRegistrations: StudentClassRegistration[] = [];
   if (student) {
@@ -88,6 +96,15 @@ export async function registerForClass(user: User, payload: { teaching_assignmen
   }
 
   if (!ta) throw new HttpError(404, 'Class not found');
+
+  // Enforce Semester Constraint: Only allow registration for student's current semester
+  const taSem = ta.semester || ta.subject?.semester;
+  if (taSem && student.current_semester && taSem !== student.current_semester) {
+    throw new HttpError(
+      400,
+      `Registration restricted! You can only register for courses in your current semester (Semester ${student.current_semester}).`
+    );
+  }
 
   // Enforce Stream-Locking for Semester 5+ Electives
   if (ta.subject.course_type === 'stream_elective' && student.current_semester >= 5) {

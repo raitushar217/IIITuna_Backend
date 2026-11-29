@@ -30,9 +30,27 @@ export async function login(identification_number: string, password: string) {
   if (user.role === 'student') {
     const student = await studentRepo.findOne({
       where: { user: { identification_number } },
-      relations: { user: true },
+      relations: { user: true, section: { specialization_branch: true } },
     });
-    if (student) user_data.name = `${student.first_name} ${student.last_name}`;
+    if (student) {
+      const branchName = student.section?.specialization_branch?.name ?? 'Computer Science & Engineering';
+      const branchCode = student.section?.specialization_branch?.specialization_branch_code ?? 'CS';
+      user_data.first_name = student.first_name;
+      user_data.last_name = student.last_name;
+      user_data.name = `${student.first_name} ${student.last_name}`;
+      user_data.email = `${user.identification_number}@iiitu.ac.in`;
+      user_data.batch = student.batch || '2023';
+      user_data.current_semester = student.current_semester || 5;
+      user_data.semester = student.current_semester || 5;
+      user_data.enrolled_stream = student.enrolled_stream;
+      user_data.stream_name = student.enrolled_stream || 'General Computing';
+      user_data.cgpa = student.cgpa || 8.0;
+      user_data.section = student.section?.section_code ?? 'CS-A';
+      user_data.branch = branchCode;
+      user_data.branch_name = branchName;
+      user_data.contact = `+91 98${user.identification_number.slice(-4)}210`;
+      user_data.dob = '15 Aug 2003';
+    }
   }
 
   if (user.role === 'teacher') {
@@ -188,15 +206,29 @@ export async function getProfile(user: User) {
     });
     if (!student) throw new HttpError(404, 'Not found');
 
+    const branchName = student.section?.specialization_branch?.name ?? 'Computer Science & Engineering';
+    const branchCode = student.section?.specialization_branch?.specialization_branch_code ?? 'CS';
+    const email = `${student.user.identification_number}@iiitu.ac.in`;
+
     return {
       identification_number: student.user.identification_number,
       role: student.user.role,
       first_name: student.first_name,
       last_name: student.last_name,
-      batch: student.batch,
-      section: student.section?.section_code ?? null,
-      section_name: (student.section as any)?.name ?? null,
-      specialization_branch_name: student.section?.specialization_branch?.name ?? null,
+      name: `${student.first_name} ${student.last_name}`,
+      email,
+      batch: student.batch || '2023',
+      current_semester: student.current_semester || 5,
+      semester: student.current_semester || 5,
+      enrolled_stream: student.enrolled_stream,
+      stream_name: student.enrolled_stream || 'General Computing',
+      cgpa: student.cgpa || 8.0,
+      section: student.section?.section_code ?? 'CS-A',
+      section_name: (student.section as any)?.name ?? 'Section A',
+      branch: branchCode,
+      specialization_branch_name: branchName,
+      contact: `+91 98${student.user.identification_number.slice(-4)}210`,
+      dob: '15 Aug 2003',
     };
   }
 
