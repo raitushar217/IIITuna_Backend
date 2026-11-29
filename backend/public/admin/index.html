@@ -361,7 +361,7 @@
 
         <!-- System Architecture & Stream Engine Highlights -->
         <div class="row g-3">
-          <div class="col-lg-8">
+          <div class="col-12">
             <div class="table-container p-4">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold m-0"><i class="fa-solid fa-diagram-project me-2 text-primary"></i>IIIT Una Stream Elective Specialization Engine</h5>
@@ -395,49 +395,25 @@
               </div>
             </div>
           </div>
-          <div class="col-lg-4">
-            <div class="table-container p-4">
-              <h5 class="fw-bold mb-3"><i class="fa-solid fa-building-columns me-2 text-primary"></i>Institute Profile</h5>
-              <div class="d-flex flex-column gap-3 small">
-                <div class="d-flex justify-content-between border-bottom pb-2">
-                  <span class="text-muted">Institute:</span>
-                  <span class="fw-bold">IIIT Una (Saloh Campus)</span>
-                </div>
-                <div class="d-flex justify-content-between border-bottom pb-2">
-                  <span class="text-muted">Primary Backend:</span>
-                  <span class="fw-bold">TypeORM / Node.js Express</span>
-                </div>
-                <div class="d-flex justify-content-between border-bottom pb-2">
-                  <span class="text-muted">Database Engine:</span>
-                  <span class="fw-bold text-success">Supabase PostgreSQL 15</span>
-                </div>
-                <div class="d-flex justify-content-between border-bottom pb-2">
-                  <span class="text-muted">Mobile Client:</span>
-                  <span class="fw-bold">Kotlin / MVVM Android Jetpack</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                  <span class="text-muted">Attendance Rule:</span>
-                  <span class="fw-bold text-danger">&ge; 75% for Exam Hall Ticket</span>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
       <!-- CURRICULUM TAB -->
       <div class="tab-pane fade" id="curriculum" role="tabpanel">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <div>
             <h5 class="fw-bold m-0">8-Semester Curriculum & Stream Matrix</h5>
-            <small class="text-muted">Explore semester buckets and specialization elective rules</small>
+            <small class="text-muted">Explore semester buckets, manage course offerings, and track student enrollment</small>
           </div>
-          <div class="d-flex gap-2">
-            <select id="curriculumBranchFilter" class="form-select form-select-sm" onchange="loadCurriculum()">
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-primary btn-sm fw-bold px-3 shadow-sm" onclick="openAddCourseModal()">
+              <i class="fa-solid fa-plus me-1"></i> Add Course
+            </button>
+            <select id="curriculumBranchFilter" class="form-select form-select-sm" onchange="loadCurriculum()" style="width: 170px;">
               <option value="">All Branches</option>
-              <option value="CS">Computer Science & Eng (CSE)</option>
-              <option value="IT">Information Technology (IT)</option>
-              <option value="EC">Electronics & Comm (ECE)</option>
+              <option value="CS">Computer Science (CSE)</option>
+              <option value="IT">Information Tech (IT)</option>
+              <option value="EC">Electronics (ECE)</option>
             </select>
           </div>
         </div>
@@ -514,7 +490,7 @@
           <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
               <h5 class="fw-bold text-danger m-0"><i class="fa-solid fa-triangle-exclamation me-2"></i>Attendance Defaulter Registry (&lt; 75% Attendance)</h5>
-              <small class="text-muted">Students listed below have breached the mandatory attendance threshold and are debarred from End-Term Examinations.</small>
+              <small class="text-muted">Institutional 75% attendance cutoff rules. Academic administrators can grant verified exemptions below.</small>
             </div>
             <span class="badge bg-danger px-3 py-2 fs-6" id="defaultersCountBadge">3 Debarred</span>
           </div>
@@ -531,10 +507,11 @@
                   <th>Attended</th>
                   <th>Percentage</th>
                   <th>Academic Action Status</th>
+                  <th>Debar Exemption Override</th>
                 </tr>
               </thead>
               <tbody id="defaultersTableBody">
-                <tr><td colspan="8" class="text-center py-4 text-muted">Loading defaulters...</td></tr>
+                <tr><td colspan="9" class="text-center py-4 text-muted">Loading defaulters...</td></tr>
               </tbody>
             </table>
           </div>
@@ -576,12 +553,17 @@
       <!-- TEACHERS TAB -->
       <div class="tab-pane fade" id="teachers" role="tabpanel">
         <div class="table-container p-4">
-          <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <div>
-              <h5 class="fw-bold m-0"><i class="fa-solid fa-chalkboard-user me-2 text-primary"></i>Faculty Directory & Allocated Workloads (10 Faculty)</h5>
+              <h5 class="fw-bold m-0"><i class="fa-solid fa-chalkboard-user me-2 text-primary"></i>Faculty Directory & Allocated Workloads</h5>
               <small class="text-muted">Current academic teaching assignments across departments</small>
             </div>
-            <button class="btn btn-outline-secondary btn-sm" onclick="loadTeachers()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+            <div class="d-flex align-items-center gap-2">
+              <button class="btn btn-primary btn-sm fw-bold px-3 shadow-sm" onclick="openAddFacultyModal()">
+                <i class="fa-solid fa-user-plus me-1"></i> Add Faculty
+              </button>
+              <button class="btn btn-outline-secondary btn-sm" onclick="loadTeachers()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+            </div>
           </div>
 
           <div class="table-responsive mt-3">
@@ -593,10 +575,11 @@
                   <th>Department / School</th>
                   <th>Allocated Courses</th>
                   <th>Workload Count</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="teachersTableBody">
-                <tr><td colspan="5" class="text-center py-4 text-muted">Loading teachers...</td></tr>
+                <tr><td colspan="6" class="text-center py-4 text-muted">Loading teachers...</td></tr>
               </tbody>
             </table>
           </div>
@@ -634,6 +617,172 @@
             <button type="button" class="btn btn-secondary w-50" onclick="closeModal('streamModal')">Cancel</button>
             <button type="button" class="btn btn-primary w-50 fw-bold" onclick="submitStreamOverride()">Save & Lock Stream</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Course Modal -->
+  <div class="modal fade" id="addCourseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title brand-font fw-bold"><i class="fa-solid fa-book-medical me-2"></i>Add Curriculum Course</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeModal('addCourseModal')"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form id="addCourseForm" onsubmit="submitAddCourse(event)">
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Course Code</label>
+                <input type="text" id="newCourseCode" class="form-control" placeholder="e.g. CS601" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Credits</label>
+                <input type="number" id="newCourseCredits" class="form-control" value="3" min="1" max="6" required>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Course Title</label>
+              <input type="text" id="newCourseName" class="form-control" placeholder="e.g. Advanced Deep Learning" required>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Semester</label>
+                <select id="newCourseSemester" class="form-select">
+                  <option value="1">Semester 1</option>
+                  <option value="2">Semester 2</option>
+                  <option value="3">Semester 3</option>
+                  <option value="4">Semester 4</option>
+                  <option value="5" selected>Semester 5 (Stream Elective)</option>
+                  <option value="6">Semester 6</option>
+                  <option value="7">Semester 7</option>
+                  <option value="8">Semester 8</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Department / Branch</label>
+                <select id="newCourseBranch" class="form-select">
+                  <option value="CS" selected>Computer Science (CS)</option>
+                  <option value="IT">Information Tech (IT)</option>
+                  <option value="EC">Electronics (EC)</option>
+                  <option value="">Common / All</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Course Type</label>
+                <select id="newCourseType" class="form-select">
+                  <option value="stream_elective" selected>Stream Elective</option>
+                  <option value="core">Core Mandatory</option>
+                  <option value="open_elective">Open Elective</option>
+                  <option value="lab">Practical / Laboratory</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Specialization Stream</label>
+                <select id="newCourseStream" class="form-select">
+                  <option value="AI_ML">Artificial Intelligence (AI_ML)</option>
+                  <option value="DATA_SCIENCE">Data Science (DATA_SCIENCE)</option>
+                  <option value="CYBER_SECURITY">Cyber Security (CYBER_SECURITY)</option>
+                  <option value="VLSI">VLSI Design (VLSI)</option>
+                  <option value="COMMUNICATION">IoT & Telemetry (COMMUNICATION)</option>
+                  <option value="">None / Core</option>
+                </select>
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+              <button type="button" class="btn btn-secondary w-50" onclick="closeModal('addCourseModal')">Cancel</button>
+              <button type="submit" class="btn btn-primary w-50 fw-bold">Create Course</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Faculty Modal -->
+  <div class="modal fade" id="addFacultyModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title brand-font fw-bold"><i class="fa-solid fa-user-plus me-2"></i>Register New Faculty Member</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeModal('addFacultyModal')"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form id="addFacultyForm" onsubmit="submitAddFaculty(event)">
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Faculty Identification ID (Alphanumeric)</label>
+              <input type="text" id="newFacultyId" class="form-control" placeholder="e.g. T111 or FAC2026" required>
+              <div class="form-text small">This will be the Faculty username for mobile & web login.</div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">First Name</label>
+                <input type="text" id="newFacultyFirstName" class="form-control" placeholder="e.g. Dr. Rajesh" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Last Name</label>
+                <input type="text" id="newFacultyLastName" class="form-control" placeholder="e.g. Verma" required>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Department / School</label>
+              <select id="newFacultyDept" class="form-select">
+                <option value="School of Computing" selected>School of Computing (CSE / IT)</option>
+                <option value="School of Electronics">School of Electronics (ECE)</option>
+                <option value="Humanities & Social Sciences">Humanities & Social Sciences</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Assigned Initial Password</label>
+              <div class="input-group">
+                <input type="text" id="newFacultyPassword" class="form-control" value="faculty123" required>
+                <button type="button" class="btn btn-outline-secondary" onclick="generateRandomFacultyPassword()"><i class="fa-solid fa-key me-1"></i> Generate</button>
+              </div>
+              <div class="form-text small text-muted">Provide this initial password to the teacher for signing into the mobile app.</div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+              <button type="button" class="btn btn-secondary w-50" onclick="closeModal('addFacultyModal')">Cancel</button>
+              <button type="submit" class="btn btn-primary w-50 fw-bold">Register Faculty</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Debar Override Modal -->
+  <div class="modal fade" id="debarOverrideModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-warning text-dark">
+          <h5 class="modal-title brand-font fw-bold"><i class="fa-solid fa-scale-balanced me-2"></i>Attendance Debar Exemption</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" onclick="closeModal('debarOverrideModal')"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">
+            Grant official institutional exemption for student <strong id="debarStudentName"></strong> (<span id="debarStudentRoll"></span>) with <span id="debarStudentPct" class="badge bg-danger"></span> attendance.
+          </p>
+          <input type="hidden" id="debarStudentId">
+          <form onsubmit="submitDebarOverride(event)">
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Select Justification / Precedent</label>
+              <select id="debarReasonPreset" class="form-select mb-2" onchange="syncDebarReasonPreset()">
+                <option value="Medical Certificate approved by Institute Health Centre / Dispensary">Medical Certificate approved by Institute Dispensary</option>
+                <option value="Official Institute Representation in Inter-NIT Sports / Cultural Fest">Official Institute Representation in Sports / Fest</option>
+                <option value="Academic Council / Dean Office Special Exemption">Academic Council / Dean Office Special Exemption</option>
+                <option value="Bereavement / Critical Family Emergency Documented">Documented Family Emergency</option>
+                <option value="Custom">Custom Justification Reason...</option>
+              </select>
+              <textarea id="debarReasonCustom" class="form-control" rows="3" placeholder="Enter formal reason for attendance debar exemption..." required>Medical Certificate approved by Institute Health Centre / Dispensary</textarea>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+              <button type="button" class="btn btn-secondary w-50" onclick="closeModal('debarOverrideModal')">Cancel</button>
+              <button type="submit" class="btn btn-warning w-50 fw-bold text-dark">Grant Exemption</button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
@@ -869,16 +1018,23 @@
         let html = '';
         subjects.forEach(s => {
           const isElective = s.course_type === 'stream_elective';
+          const safeName = (s.subject_name || '').replace(/'/g, "\\'");
           html += `
             <div class="col-md-6 col-lg-4">
               <div class="curriculum-card ${isElective ? 'stream-elective' : ''}">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                  <span class="badge ${isElective ? 'badge-stream' : 'badge-core'}">${s.subject_code}</span>
-                  <span class="badge bg-secondary bg-opacity-10 text-secondary">${s.credits || 3} Credits</span>
+                  <div>
+                    <span class="badge ${isElective ? 'badge-stream' : 'badge-core'} me-1">${s.subject_code}</span>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">${s.credits || 3} Credits</span>
+                  </div>
+                  <button class="btn btn-outline-danger btn-sm py-0 px-2 border-0" title="Remove Course" onclick="confirmRemoveCourse('${s.subject_code}', '${safeName}')">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
                 </div>
                 <h6 class="fw-bold mb-1">${s.subject_name}</h6>
-                <div class="d-flex align-items-center gap-2 mt-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                   <span class="badge bg-light text-dark border">${(s.course_type || 'core').replace('_', ' ').toUpperCase()}</span>
+                  <span class="badge bg-primary bg-opacity-10 text-primary border"><i class="fa-solid fa-users me-1"></i>${s.enrolled_count || 0} Enrolled</span>
                   ${s.stream_name ? `<span class="badge bg-warning bg-opacity-25 text-dark border border-warning"><i class="fa-solid fa-lock me-1"></i>${s.stream_name} Track</span>` : ''}
                 </div>
               </div>
@@ -888,6 +1044,81 @@
         container.innerHTML = html;
       } catch (err) {
         container.innerHTML = `<div class="col-12 text-danger text-center">Failed to load curriculum: ${err.message}</div>`;
+      }
+    }
+
+    function openAddCourseModal() {
+      const semSelect = document.getElementById('newCourseSemester');
+      if (semSelect) semSelect.value = currentSemesterView;
+      openModal('addCourseModal');
+    }
+
+    async function submitAddCourse(e) {
+      e.preventDefault();
+      const code = document.getElementById('newCourseCode')?.value.trim();
+      const name = document.getElementById('newCourseName')?.value.trim();
+      const credits = parseInt(document.getElementById('newCourseCredits')?.value || '3');
+      const semester = parseInt(document.getElementById('newCourseSemester')?.value || '5');
+      const branch = document.getElementById('newCourseBranch')?.value;
+      const type = document.getElementById('newCourseType')?.value;
+      const stream = document.getElementById('newCourseStream')?.value || null;
+
+      if (!code || !name) {
+        showToast('Please fill in Course Code and Name.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/admin/courses`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {})
+          },
+          body: JSON.stringify({
+            subject_code: code,
+            subject_name: name,
+            credits,
+            semester,
+            branch_code: branch,
+            course_type: type,
+            stream_name: type === 'stream_elective' ? stream : null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to add course');
+        closeModal('addCourseModal');
+        showToast(data.message || `Course ${code} added successfully!`, 'success');
+        document.getElementById('addCourseForm')?.reset();
+        currentSemesterView = semester;
+        const pills = document.querySelectorAll('#semesterPills .nav-link');
+        pills.forEach((p, idx) => {
+          if (idx + 1 === semester) p.classList.add('active');
+          else p.classList.remove('active');
+        });
+        loadCurriculum();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    }
+
+    async function confirmRemoveCourse(code, name) {
+      if (!confirm(`Are you sure you want to remove course "${code}: ${name}"?\nThis will remove the course and its teaching assignments.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/admin/courses/${encodeURIComponent(code)}`, {
+          method: 'DELETE',
+          headers: currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {}
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to remove course');
+        showToast(data.message || `Course ${code} removed successfully!`, 'success');
+        loadCurriculum();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
       }
     }
 
@@ -1012,7 +1243,7 @@
       if (!currentAuthToken) return;
       const tbody = document.getElementById('defaultersTableBody');
       if (!tbody) return;
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Calculating attendance records...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Calculating attendance records...</td></tr>';
 
       try {
         const res = await fetch(`${API_BASE}/admin/attendance/defaulters?threshold=75`, {
@@ -1021,38 +1252,130 @@
         const data = await res.json();
         const list = data.defaulters || [];
 
+        const activeDebarredCount = (typeof data.defaulters_count === 'number') 
+          ? data.defaulters_count 
+          : list.filter(x => !x.is_exempted).length;
+
         const badge = document.getElementById('defaultersCountBadge');
-        if (badge) badge.innerText = `${list.length} Debarred`;
+        if (badge) badge.innerText = `${activeDebarredCount} Debarred`;
         const kpi = document.getElementById('kpiDefaulters');
-        if (kpi) kpi.innerText = list.length;
+        if (kpi) kpi.innerText = activeDebarredCount;
 
         if (list.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-success"><i class="fa-solid fa-circle-check me-2"></i>No attendance defaulters. All students maintain &ge; 75% attendance.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-success"><i class="fa-solid fa-circle-check me-2"></i>No attendance defaulters. All students maintain &ge; 75% attendance.</td></tr>';
           return;
         }
 
         let html = '';
         list.forEach(d => {
+          const safeName = (d.name || '').replace(/'/g, "\\'");
+          const isExempted = !!d.is_exempted;
+          const statusBadge = isExempted
+            ? `<span class="badge bg-success bg-opacity-10 text-success border border-success"><i class="fa-solid fa-shield-check me-1"></i>Exempted</span>`
+            : `<span class="badge badge-danger-soft text-danger border border-danger"><i class="fa-solid fa-ban me-1"></i>Debarred</span>`;
+
+          const actionCell = isExempted
+            ? `<div class="d-flex align-items-center gap-1 flex-wrap">
+                 <span class="badge bg-success text-white py-1" title="${d.override_reason || ''}"><i class="fa-solid fa-check me-1"></i>Override Granted</span>
+                 <button class="btn btn-outline-danger btn-sm py-0 px-2" title="Revoke Exemption" onclick="revokeDebarOverride('${d.roll_number}')">
+                   <i class="fa-solid fa-rotate-left"></i> Revoke
+                 </button>
+               </div>`
+            : `<button class="btn btn-outline-warning text-dark btn-sm fw-bold px-2 py-1 shadow-sm" onclick="openDebarOverrideModal('${d.roll_number}', '${safeName}', ${d.attendance_percentage})">
+                 <i class="fa-solid fa-scale-balanced me-1"></i> Override Debar
+               </button>`;
+
           html += `
-            <tr class="table-danger table-opacity-10">
+            <tr class="${isExempted ? 'table-success table-opacity-10' : 'table-danger table-opacity-10'}">
               <td class="fw-bold">${d.roll_number}</td>
               <td class="fw-semibold">${d.name}</td>
               <td>${d.branch}</td>
               <td>Semester ${d.semester}</td>
               <td>${d.total_sessions} Sessions</td>
               <td>${d.attended_sessions} Attended</td>
-              <td><span class="badge bg-danger fs-6">${d.attendance_percentage}%</span></td>
-              <td>
-                <span class="badge badge-danger-soft text-danger border border-danger">
-                  <i class="fa-solid fa-ban me-1"></i> ${d.status}
-                </span>
-              </td>
+              <td><span class="badge ${isExempted ? 'bg-success' : 'bg-danger'} fs-6">${d.attendance_percentage}%</span></td>
+              <td>${statusBadge}</td>
+              <td>${actionCell}</td>
             </tr>
           `;
         });
         tbody.innerHTML = html;
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center">Failed to load defaulters: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center">Failed to load defaulters: ${err.message}</td></tr>`;
+      }
+    }
+
+    function openDebarOverrideModal(roll, name, pct) {
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+      setTxt('debarStudentName', name);
+      setTxt('debarStudentRoll', roll);
+      setTxt('debarStudentPct', pct + '%');
+      const input = document.getElementById('debarStudentId');
+      if (input) input.value = roll;
+      syncDebarReasonPreset();
+      openModal('debarOverrideModal');
+    }
+
+    function syncDebarReasonPreset() {
+      const preset = document.getElementById('debarReasonPreset')?.value;
+      const customArea = document.getElementById('debarReasonCustom');
+      if (customArea && preset) {
+        if (preset === 'Custom') {
+          customArea.value = '';
+          customArea.placeholder = 'Provide documented rationale for Dean approval...';
+          customArea.focus();
+        } else {
+          customArea.value = preset;
+        }
+      }
+    }
+
+    async function submitDebarOverride(e) {
+      e.preventDefault();
+      const studentId = document.getElementById('debarStudentId')?.value;
+      const reason = document.getElementById('debarReasonCustom')?.value.trim();
+
+      if (!studentId || !reason) {
+        showToast('Please specify a valid justification reason for debar exemption.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/admin/attendance/override-debar`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {})
+          },
+          body: JSON.stringify({ student_id: studentId, reason })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to grant debar override');
+        closeModal('debarOverrideModal');
+        showToast(data.message || `Debar exemption granted for ${studentId}`, 'success');
+        loadDefaulters();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    }
+
+    async function revokeDebarOverride(studentId) {
+      if (!confirm(`Are you sure you want to revoke the debar override for student ${studentId}?`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/admin/attendance/override-debar/${encodeURIComponent(studentId)}`, {
+          method: 'DELETE',
+          headers: currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {}
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to revoke override');
+        showToast(data.message || `Debar override revoked for ${studentId}`, 'info');
+        loadDefaulters();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
       }
     }
 
@@ -1134,7 +1457,7 @@
       if (!currentAuthToken) return;
       const tbody = document.getElementById('teachersTableBody');
       if (!tbody) return;
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading faculty directory...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading faculty directory...</td></tr>';
 
       try {
         const res = await fetch(`${API_BASE}/admin/teachers`, {
@@ -1144,13 +1467,14 @@
         const teachers = data.data || [];
 
         if (teachers.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No faculty records found.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No faculty records found.</td></tr>';
           return;
         }
 
         let html = '';
         teachers.forEach(t => {
           const courses = (t.classes || []).map(c => `<span class="badge bg-light text-dark border me-1 mb-1">${c.subject_code}: ${c.subject_name}</span>`).join(' ');
+          const safeName = (t.name || '').replace(/'/g, "\\'");
           html += `
             <tr>
               <td class="fw-bold">${t.teacher_id}</td>
@@ -1158,12 +1482,91 @@
               <td><span class="badge bg-primary bg-opacity-10 text-primary border">${t.department}</span></td>
               <td>${courses || '<span class="text-muted small">None assigned</span>'}</td>
               <td><span class="badge bg-secondary">${t.allocated_classes_count} Classes</span></td>
+              <td>
+                <button class="btn btn-outline-danger btn-sm py-1 px-2" title="Remove Faculty Member" onclick="confirmRemoveFaculty('${t.teacher_id}', '${safeName}')">
+                  <i class="fa-solid fa-user-minus me-1"></i> Remove
+                </button>
+              </td>
             </tr>
           `;
         });
         tbody.innerHTML = html;
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-danger text-center">Failed to load teachers: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-danger text-center">Failed to load teachers: ${err.message}</td></tr>`;
+      }
+    }
+
+    function openAddFacultyModal() {
+      generateRandomFacultyPassword();
+      openModal('addFacultyModal');
+    }
+
+    function generateRandomFacultyPassword() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$';
+      let pass = 'Teach@';
+      for (let i = 0; i < 4; i++) {
+        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      const el = document.getElementById('newFacultyPassword');
+      if (el) el.value = pass;
+    }
+
+    async function submitAddFaculty(e) {
+      e.preventDefault();
+      const teacherId = document.getElementById('newFacultyId')?.value.trim();
+      const firstName = document.getElementById('newFacultyFirstName')?.value.trim();
+      const lastName = document.getElementById('newFacultyLastName')?.value.trim();
+      const dept = document.getElementById('newFacultyDept')?.value;
+      const pass = document.getElementById('newFacultyPassword')?.value.trim();
+
+      if (!teacherId || !firstName || !lastName || !pass) {
+        showToast('Please fill in all required fields.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/admin/teachers`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {})
+          },
+          body: JSON.stringify({
+            teacher_id: teacherId,
+            first_name: firstName,
+            last_name: lastName,
+            department: dept,
+            password: pass
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to add faculty member');
+        closeModal('addFacultyModal');
+        showToast(data.message || `Faculty member ${firstName} ${lastName} (${teacherId}) registered successfully!`, 'success');
+        document.getElementById('addFacultyForm')?.reset();
+        loadTeachers();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    }
+
+    async function confirmRemoveFaculty(id, name) {
+      if (!confirm(`Are you sure you want to remove faculty member "${name}" (${id})?\nThis will remove their profile and teaching assignments.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/admin/teachers/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {}
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to remove faculty');
+        showToast(data.message || `Faculty member ${id} removed successfully!`, 'success');
+        loadTeachers();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
       }
     }
 

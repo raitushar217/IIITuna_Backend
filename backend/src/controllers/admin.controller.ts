@@ -67,3 +67,63 @@ export const updateIncident: RequestHandler = async (req, res) => {
   res.json({ ok: true, data: updated });
 };
 
+export const addCourse: RequestHandler = async (req, res) => {
+  const { subject_code, subject_name, credits, semester, course_type, stream_name, branch_code } = req.body;
+  if (!subject_code || !subject_name) {
+    return res.status(400).json({ ok: false, message: 'subject_code and subject_name are required' });
+  }
+  const course = await AdminService.addCourse({
+    subject_code,
+    subject_name,
+    credits,
+    semester,
+    course_type,
+    stream_name,
+    branch_code,
+  });
+  res.status(201).json({ ok: true, message: `Course ${subject_code} added successfully`, data: course });
+};
+
+export const removeCourse: RequestHandler = async (req, res) => {
+  const { code } = req.params;
+  const result = await AdminService.removeCourse(code);
+  res.json({ ok: true, ...result });
+};
+
+export const addTeacher: RequestHandler = async (req, res) => {
+  const { teacher_id, first_name, last_name, department, password, branch_code } = req.body;
+  if (!teacher_id || !first_name || !last_name) {
+    return res.status(400).json({ ok: false, message: 'teacher_id, first_name, and last_name are required' });
+  }
+  const result = await AdminService.addFaculty({
+    teacher_id,
+    first_name,
+    last_name,
+    department,
+    password,
+    branch_code,
+  });
+  res.status(201).json({ ok: true, ...result });
+};
+
+export const removeTeacher: RequestHandler = async (req, res) => {
+  const { id } = req.params;
+  const result = await AdminService.removeFaculty(id);
+  res.json({ ok: true, ...result });
+};
+
+export const overrideDebar: RequestHandler = async (req, res) => {
+  const { student_id, reason, approved_by } = req.body;
+  if (!student_id || !reason) {
+    return res.status(400).json({ ok: false, message: 'student_id and justification reason are required' });
+  }
+  const result = await AdminService.overrideDebar(student_id, reason, approved_by);
+  res.json({ ok: true, ...result });
+};
+
+export const revokeDebarOverride: RequestHandler = async (req, res) => {
+  const { student_id } = req.params;
+  const result = await AdminService.revokeDebarOverride(student_id);
+  res.json({ ok: true, ...result });
+};
+

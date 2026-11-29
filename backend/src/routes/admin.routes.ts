@@ -8,7 +8,17 @@ export const adminRoutes = Router();
 adminRoutes.get('/stats', AdminController.getStats);
 adminRoutes.get('/curriculum', AdminController.getCurriculum);
 
-// Admin-managed endpoints
+// Course management
+adminRoutes.post('/courses', AdminController.addCourse);
+adminRoutes.delete('/courses/:code', AdminController.removeCourse);
+
+// Faculty management
+adminRoutes.post('/teachers', AdminController.addTeacher);
+adminRoutes.delete('/teachers/:id', AdminController.removeTeacher);
+
+// Attendance debar override
+adminRoutes.post('/attendance/override-debar', AdminController.overrideDebar);
+adminRoutes.delete('/attendance/override-debar/:student_id', AdminController.revokeDebarOverride);
 adminRoutes.get('/students', AdminController.getStudents);
 adminRoutes.get('/teachers', AdminController.getTeachers);
 adminRoutes.get('/attendance/defaulters', AdminController.getDefaulters);
