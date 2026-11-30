@@ -472,7 +472,7 @@
                   <th>Branch / Section</th>
                   <th>Semester</th>
                   <th>Specialization Stream</th>
-                  <th>CGPA</th>
+                  <th>Grade</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -1340,6 +1340,18 @@
             : `<span class="badge bg-light text-muted border">${str || 'Core'}</span>`;
 
           const safeName = (s.name || '').replace(/'/g, "\\'");
+          const rawGrade = s.grade || 'Updating';
+          const isUpdating = rawGrade.toLowerCase() === 'updating';
+          const gradeBadge = isUpdating
+            ? '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1"><i class="fa-solid fa-clock-rotate-left me-1"></i>Updating</span>'
+            : rawGrade.startsWith('A')
+            ? `<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="fa-solid fa-award me-1"></i>Grade ${rawGrade}</span>`
+            : rawGrade.startsWith('B')
+            ? `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1"><i class="fa-solid fa-award me-1"></i>Grade ${rawGrade}</span>`
+            : rawGrade.startsWith('C')
+            ? `<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1">Grade ${rawGrade}</span>`
+            : `<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>Grade ${rawGrade}</span>`;
+
           html += `
             <tr>
               <td class="fw-bold">${s.roll_number}</td>
@@ -1347,7 +1359,7 @@
               <td><span class="badge bg-light text-dark border">${s.branch} • ${s.section}</span></td>
               <td>Semester ${s.semester}</td>
               <td>${streamBadge}</td>
-              <td class="fw-semibold text-primary">${s.cgpa}</td>
+              <td>${gradeBadge}</td>
               <td>
                 <button class="btn btn-outline-primary btn-sm px-2 py-1" onclick="openStreamOverride('${s.roll_number}', '${safeName}', '${str}')">
                   <i class="fa-solid fa-pen-to-square me-1"></i> Override Track

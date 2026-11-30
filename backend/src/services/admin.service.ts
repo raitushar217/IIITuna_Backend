@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
+import { In } from 'typeorm';
 import { AppDataSource } from '@/config/db';
 import {
   Student,
@@ -13,6 +14,7 @@ import {
   SpecializationBranch,
   Section,
 } from '@/entities/User';
+import { GradeCard } from '@/entities/GradeCard';
 import { Assignment, AssignmentSubmission } from '@/entities/Assignment';
 import { Quiz } from '@/entities/Quiz';
 import { AttendanceSession } from '@/entities/Attendance';
@@ -156,6 +158,38 @@ export async function getCurriculum(branchCode?: string, semester?: number) {
   return grouped;
 }
 
+function determineStudentGrade(cards: GradeCard[]): string {
+  if (!cards || cards.length === 0) {
+    return 'Updating';
+  }
+
+  // Filter for valid published cards with a non-updating grade
+  const publishedCards = cards.filter(
+    (c) => c.is_published && c.grade && c.grade.trim().toLowerCase() !== 'updating'
+  );
+
+  if (publishedCards.length === 0) {
+    return 'Updating';
+  }
+
+  // If there's 1 card or all cards have the same grade
+  const uniqueGrades = Array.from(new Set(publishedCards.map((c) => c.grade.trim())));
+  if (uniqueGrades.length === 1) {
+    return uniqueGrades[0];
+  }
+
+  // If there are multiple published grades across subjects, compute weighted percentage
+  const totalMax = publishedCards.reduce((sum, c) => sum + (c.total_max || 100), 0);
+  const totalObtained = publishedCards.reduce((sum, c) => sum + (c.total_obtained || 0), 0);
+  const pct = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0;
+  if (pct >= 90) return 'A+';
+  if (pct >= 80) return 'A';
+  if (pct >= 70) return 'B+';
+  if (pct >= 60) return 'B';
+  if (pct >= 50) return 'C';
+  return 'F';
+}
+
 export async function getStudentsList(query: {
   branch?: string;
   semester?: number;
@@ -165,6 +199,8 @@ export async function getStudentsList(query: {
   page?: number;
 }) {
   const studentRepo = AppDataSource.getRepository(Student);
+  const gradeCardRepo = AppDataSource.getRepository(GradeCard);
+
   const qb = studentRepo
     .createQueryBuilder('student')
     .leftJoinAndSelect('student.user', 'user')
@@ -198,21 +234,35 @@ export async function getStudentsList(query: {
 
   const [students, total] = await qb.getManyAndCount();
 
+  const studentIds = students.map((s) => s.user_id);
+  const gradeCards =
+    studentIds.length > 0
+      ? await gradeCardRepo.find({
+          where: { student_id: In(studentIds) },
+        })
+      : [];
+
   return {
     total,
     page,
     limit,
-    students: students.map((s) => ({
-      roll_number: s.user_id,
-      name: `${s.first_name} ${s.last_name}`,
-      batch: s.batch,
-      semester: s.current_semester,
-      branch: s.section?.specialization_branch?.specialization_branch_code ?? 'CSE',
-      section: s.section?.section_code ?? 'CS-A',
-      stream: s.enrolled_stream ?? (s.current_semester >= 5 ? 'Pending Selection' : 'Core (N/A)'),
-      cgpa: s.cgpa ?? 8.0,
-      is_active: s.user?.is_active ?? true,
-    })),
+    students: students.map((s) => {
+      const studentCards = gradeCards.filter((c) => c.student_id === s.user_id);
+      const studentGrade = determineStudentGrade(studentCards);
+
+      return {
+        roll_number: s.user_id,
+        name: `${s.first_name} ${s.last_name}`,
+        batch: s.batch,
+        semester: s.current_semester,
+        branch: s.section?.specialization_branch?.specialization_branch_code ?? 'CSE',
+        section: s.section?.section_code ?? 'CS-A',
+        stream: s.enrolled_stream ?? (s.current_semester >= 5 ? 'Pending Selection' : 'Core (N/A)'),
+        grade: studentGrade,
+        cgpa: s.cgpa ?? 8.0,
+        is_active: s.user?.is_active ?? true,
+      };
+    }),
   };
 }
 
