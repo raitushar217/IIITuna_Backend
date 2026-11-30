@@ -127,6 +127,12 @@ export const removeTeacher: RequestHandler = async (req, res) => {
   res.json({ ok: true, ...result });
 };
 
+export const removeStudent: RequestHandler = async (req, res) => {
+  const { id } = req.params;
+  const result = await AdminService.removeStudent(id);
+  res.json({ ok: true, ...result });
+};
+
 export const overrideDebar: RequestHandler = async (req, res) => {
   const { student_id, reason, approved_by } = req.body;
   if (!student_id || !reason) {

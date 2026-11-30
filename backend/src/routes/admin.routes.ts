@@ -21,6 +21,7 @@ adminRoutes.delete('/teachers/:id', AdminController.removeTeacher);
 adminRoutes.post('/attendance/override-debar', AdminController.overrideDebar);
 adminRoutes.delete('/attendance/override-debar/:student_id', AdminController.revokeDebarOverride);
 adminRoutes.get('/students', AdminController.getStudents);
+adminRoutes.delete('/students/:id', AdminController.removeStudent);
 adminRoutes.get('/teachers', AdminController.getTeachers);
 adminRoutes.get('/attendance/defaulters', AdminController.getDefaulters);
 adminRoutes.post('/streams/lock', AdminController.lockStream);

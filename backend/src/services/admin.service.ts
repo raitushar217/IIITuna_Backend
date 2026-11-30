@@ -158,38 +158,6 @@ export async function getCurriculum(branchCode?: string, semester?: number) {
   return grouped;
 }
 
-function determineStudentGrade(cards: GradeCard[]): string {
-  if (!cards || cards.length === 0) {
-    return 'Updating';
-  }
-
-  // Filter for valid published cards with a non-updating grade
-  const publishedCards = cards.filter(
-    (c) => c.is_published && c.grade && c.grade.trim().toLowerCase() !== 'updating'
-  );
-
-  if (publishedCards.length === 0) {
-    return 'Updating';
-  }
-
-  // If there's 1 card or all cards have the same grade
-  const uniqueGrades = Array.from(new Set(publishedCards.map((c) => c.grade.trim())));
-  if (uniqueGrades.length === 1) {
-    return uniqueGrades[0];
-  }
-
-  // If there are multiple published grades across subjects, compute weighted percentage
-  const totalMax = publishedCards.reduce((sum, c) => sum + (c.total_max || 100), 0);
-  const totalObtained = publishedCards.reduce((sum, c) => sum + (c.total_obtained || 0), 0);
-  const pct = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0;
-  if (pct >= 90) return 'A+';
-  if (pct >= 80) return 'A';
-  if (pct >= 70) return 'B+';
-  if (pct >= 60) return 'B';
-  if (pct >= 50) return 'C';
-  return 'F';
-}
-
 export async function getStudentsList(query: {
   branch?: string;
   semester?: number;
@@ -199,7 +167,6 @@ export async function getStudentsList(query: {
   page?: number;
 }) {
   const studentRepo = AppDataSource.getRepository(Student);
-  const gradeCardRepo = AppDataSource.getRepository(GradeCard);
 
   const qb = studentRepo
     .createQueryBuilder('student')
@@ -234,35 +201,20 @@ export async function getStudentsList(query: {
 
   const [students, total] = await qb.getManyAndCount();
 
-  const studentIds = students.map((s) => s.user_id);
-  const gradeCards =
-    studentIds.length > 0
-      ? await gradeCardRepo.find({
-          where: { student_id: In(studentIds) },
-        })
-      : [];
-
   return {
     total,
     page,
     limit,
-    students: students.map((s) => {
-      const studentCards = gradeCards.filter((c) => c.student_id === s.user_id);
-      const studentGrade = determineStudentGrade(studentCards);
-
-      return {
-        roll_number: s.user_id,
-        name: `${s.first_name} ${s.last_name}`,
-        batch: s.batch,
-        semester: s.current_semester,
-        branch: s.section?.specialization_branch?.specialization_branch_code ?? 'CSE',
-        section: s.section?.section_code ?? 'CS-A',
-        stream: s.enrolled_stream ?? (s.current_semester >= 5 ? 'Pending Selection' : 'Core (N/A)'),
-        grade: studentGrade,
-        cgpa: s.cgpa ?? 8.0,
-        is_active: s.user?.is_active ?? true,
-      };
-    }),
+    students: students.map((s) => ({
+      roll_number: s.user_id,
+      name: `${s.first_name} ${s.last_name}`,
+      batch: s.batch,
+      semester: s.current_semester,
+      branch: s.section?.specialization_branch?.specialization_branch_code ?? 'CSE',
+      section: s.section?.section_code ?? 'CS-A',
+      stream: s.enrolled_stream ?? (s.current_semester >= 5 ? 'Pending Selection' : 'Core (N/A)'),
+      is_active: s.user?.is_active ?? true,
+    })),
   };
 }
 
@@ -617,6 +569,42 @@ export async function removeFaculty(teacher_id: string) {
   }
 
   return { message: `Faculty member ${cleanId} removed successfully.` };
+}
+
+export async function removeStudent(student_id: string) {
+  const studentRepo = AppDataSource.getRepository(Student);
+  const userRepo = AppDataSource.getRepository(User);
+  const regRepo = AppDataSource.getRepository(StudentClassRegistration);
+  const gradeCardRepo = AppDataSource.getRepository(GradeCard);
+
+  const cleanId = student_id.trim();
+  const student = await studentRepo.findOne({ where: { user_id: cleanId } });
+  if (!student) {
+    throw new HttpError(404, `Student with ID ${cleanId} not found.`);
+  }
+
+  // Remove class registrations
+  const regs = await regRepo.find({ where: { student: { user_id: cleanId } } });
+  if (regs.length > 0) {
+    await regRepo.remove(regs);
+  }
+
+  // Remove grade cards
+  const cards = await gradeCardRepo.find({ where: { student_id: cleanId } });
+  if (cards.length > 0) {
+    await gradeCardRepo.remove(cards);
+  }
+
+  // Remove student profile
+  await studentRepo.remove(student);
+
+  // Remove user account
+  const user = await userRepo.findOne({ where: { identification_number: cleanId } });
+  if (user) {
+    await userRepo.remove(user);
+  }
+
+  return { message: `Student ${cleanId} removed successfully.` };
 }
 
 export async function lockStudentStream(studentId: string, streamName: string) {

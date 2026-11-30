@@ -472,7 +472,7 @@
                   <th>Branch / Section</th>
                   <th>Semester</th>
                   <th>Specialization Stream</th>
-                  <th>Grade</th>
+                  <th>Remove Student</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -1340,18 +1340,6 @@
             : `<span class="badge bg-light text-muted border">${str || 'Core'}</span>`;
 
           const safeName = (s.name || '').replace(/'/g, "\\'");
-          const rawGrade = s.grade || 'Updating';
-          const isUpdating = rawGrade.toLowerCase() === 'updating';
-          const gradeBadge = isUpdating
-            ? '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1"><i class="fa-solid fa-clock-rotate-left me-1"></i>Updating</span>'
-            : rawGrade.startsWith('A')
-            ? `<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="fa-solid fa-award me-1"></i>Grade ${rawGrade}</span>`
-            : rawGrade.startsWith('B')
-            ? `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1"><i class="fa-solid fa-award me-1"></i>Grade ${rawGrade}</span>`
-            : rawGrade.startsWith('C')
-            ? `<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1">Grade ${rawGrade}</span>`
-            : `<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>Grade ${rawGrade}</span>`;
-
           html += `
             <tr>
               <td class="fw-bold">${s.roll_number}</td>
@@ -1359,7 +1347,11 @@
               <td><span class="badge bg-light text-dark border">${s.branch} • ${s.section}</span></td>
               <td>Semester ${s.semester}</td>
               <td>${streamBadge}</td>
-              <td>${gradeBadge}</td>
+              <td>
+                <button class="btn btn-outline-danger btn-sm px-2 py-1" onclick="confirmRemoveStudent('${s.roll_number}', '${safeName}')">
+                  <i class="fa-solid fa-trash-can me-1"></i> Remove Student
+                </button>
+              </td>
               <td>
                 <button class="btn btn-outline-primary btn-sm px-2 py-1" onclick="openStreamOverride('${s.roll_number}', '${safeName}', '${str}')">
                   <i class="fa-solid fa-pen-to-square me-1"></i> Override Track
@@ -1371,6 +1363,25 @@
         tbody.innerHTML = html;
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center">Failed to load students: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function confirmRemoveStudent(roll, name) {
+      if (!confirm(`Are you sure you want to remove student "${name}" (${roll})?\nThis will permanently remove their student profile, course enrollments, and login account.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/admin/students/${encodeURIComponent(roll)}`, {
+          method: 'DELETE',
+          headers: currentAuthToken ? { 'Authorization': `Bearer ${currentAuthToken}` } : {}
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || 'Failed to remove student');
+        showToast(data.message || `Student ${roll} removed successfully!`, 'success');
+        loadStudents();
+        loadStats();
+      } catch (err) {
+        showToast(err.message, 'danger');
       }
     }
 
